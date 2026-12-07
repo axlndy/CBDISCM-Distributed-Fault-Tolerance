@@ -1,0 +1,34 @@
+syntax = "proto3";
+
+package course;
+
+// The "order form" between the gateway and the Course service.
+service CourseService {
+  rpc ListCourses (ListCoursesRequest) returns (ListCoursesResponse);
+  rpc GetCourse (GetCourseRequest) returns (Course);
+}
+
+message ListCoursesRequest {
+  bool open_only = 1;   // true = only courses students can still enroll in
+}
+
+message GetCourseRequest {
+  int32 id = 1;
+}
+
+message Course {
+  int32 id = 1;
+  string code = 2;
+  string title = 3;
+  string section = 4;
+  int32 units = 5;
+  int32 capacity = 6;
+  int32 enrolled_count = 7;
+  bool is_open = 8;
+  string faculty_name = 9;
+  string schedule = 10;
+}
+
+message ListCoursesResponse {
+  repeated Course courses = 1;
+}

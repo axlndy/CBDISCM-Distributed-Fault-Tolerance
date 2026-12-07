@@ -1,0 +1,59 @@
+# Starts every node on your laptop with one command:  docker compose up --build
+# Each "service" below is a separate node (its own container with its own network address).
+
+services:
+  # ---------- DATABASE NODE ----------
+  postgres:
+    image: postgres:17-alpine
+    container_name: enrollment-db
+    environment:
+      POSTGRES_USER: enrollment
+      POSTGRES_PASSWORD: enrollment
+      POSTGRES_DB: enrollment
+    ports:
+      - "5432:5432" # so you can also connect with pgAdmin / DBeaver
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./db/init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U enrollment -d enrollment"]
+      interval: 3s
+      timeout: 3s
+      retries: 10
+
+  # ---------- COURSE NODE ----------
+  course-service:
+    build:
+      context: .
+      dockerfile: services/course-service/Dockerfile
+    container_name: course-service
+    environment:
+      PORT: 50052
+      DATABASE_URL: postgres://enrollment:enrollment@postgres:5432/enrollment
+    ports:
+      - "50052:50052"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+
+  # ---------- VIEW NODE (React + Express gateway) ----------
+  view-node:
+    build:
+      context: .
+      dockerfile: view-node/Dockerfile
+    container_name: view-node
+    environment:
+      PORT: 4000
+      COURSE_SERVICE_URL: course-service:50052
+      GRPC_DEADLINE_MS: 2000
+    ports:
+      - "4000:4000"
+    # Note: no depends_on for services on purpose. The View node must start
+    # and keep running even when other nodes are down (fault tolerance).
+    restart: unless-stopped
+
+  # Coming next: auth-service (50051), enrollment-service (50053), grades-service (50054)
+
+volumes:
+  pgdata:

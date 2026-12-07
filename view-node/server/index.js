@@ -1,0 +1,28 @@
+// VIEW NODE: serves the React app AND acts as the gateway.
+// Browser --(fetch/JSON)--> this server --(gRPC)--> service nodes
+require("dotenv").config();
+const path = require("path");
+const fs = require("fs");
+const express = require("express");
+const courseRoutes = require("./routes/courseRoutes");
+
+const app = express();
+app.use(express.json());
+
+// ---------- API (Controllers) ----------
+app.use("/api/courses", courseRoutes);
+// Coming next: /api/auth, /api/enrollments, /api/grades
+
+app.get("/api/health", (req, res) => res.json({ status: "ok", node: "view-node" }));
+
+// ---------- React app (View) ----------
+// In production/Docker, the built React files live in client/dist.
+const CLIENT_DIST = process.env.CLIENT_DIST || path.resolve(__dirname, "..", "client", "dist");
+if (fs.existsSync(CLIENT_DIST)) {
+  app.use(express.static(CLIENT_DIST));
+  // Any non-API route returns index.html so React Router can handle it
+  app.get(/^\/(?!api).*/, (req, res) => res.sendFile(path.join(CLIENT_DIST, "index.html")));
+}
+
+const PORT = process.env.PORT || 4000;
+app.listen(PORT, () => console.log(`[view-node] running on http://localhost:${PORT}`));
