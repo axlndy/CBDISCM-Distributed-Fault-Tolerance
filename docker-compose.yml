@@ -2,6 +2,24 @@
 # Each "service" below is a separate node (its own container with its own network address).
 
 services:
+# ---------- AUTH NODE ----------
+  auth-service:
+    build:
+      context: .
+      dockerfile: services/auth-service/Dockerfile
+    container_name: auth-service
+    environment:
+      PORT: 50051
+      DATABASE_URL: postgres://enrollment:enrollment@postgres:5432/enrollment
+      JWT_SECRET: dev-super-secret-change-me
+      JWT_EXPIRES_IN: 8h
+    ports:
+      - "50051:50051"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+
   # ---------- DATABASE NODE ----------
   postgres:
     image: postgres:17-alpine
@@ -44,6 +62,8 @@ services:
       dockerfile: view-node/Dockerfile
     container_name: view-node
     environment:
+      AUTH_SERVICE_URL: auth-service:50051
+      JWT_SECRET: dev-super-secret-change-me
       PORT: 4000
       COURSE_SERVICE_URL: course-service:50052
       GRPC_DEADLINE_MS: 2000
