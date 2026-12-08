@@ -25,11 +25,13 @@ VIEW NODE  (React + Express gateway)          :4000
 
 | Part | Folder |
 |---|---|
-| **View** | `view-node/client/src/pages/` (React pages) |
-| **Controller** | `view-node/server/controllers/` (receive browser requests, call nodes via gRPC) |
-| **Model** | `services/*/models/` (SQL queries to PostgreSQL) |
+| **View** | `view-node/` only: React pages (`client/`) plus a small Express server (`server/`) that forwards requests over gRPC. No business logic. |
+| **Controller** | `services/*/controllers/`, on the separate service nodes (the actual logic) |
+| **Model** | `services/*/models/`, on the separate service nodes (SQL queries to PostgreSQL) |
 
-Request flow: React page → Express controller → gRPC → service handler → model → PostgreSQL
+The View is a node on its own, and the controllers/API live on separate nodes, connected by gRPC.
+
+Request flow: React page → View node route → **gRPC** → service controller → model → PostgreSQL
 
 ## Folder structure
 
@@ -38,10 +40,13 @@ proto/                    gRPC contracts shared by all nodes (.proto files)
 db/init.sql               tables + sample data (runs automatically in Docker)
 view-node/
   client/                 React app (View)
-  server/                 Express gateway (Controllers + gRPC clients)
+  server/                 Express: serves React, forwards /api requests over gRPC (no logic)
   Dockerfile
 services/
-  course-service/         Course node: gRPC server + model + pg.Pool
+  auth-service/           Auth node (to do)
+  course-service/         Course node: gRPC server + controllers + models + pg.Pool
+  enrollment-service/     Enrollment node (to do)
+  grades-service/         Grades node (to do)
 docker-compose.yml        starts every node with one command
 ```
 

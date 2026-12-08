@@ -1,5 +1,5 @@
-// gRPC HANDLERS: what happens when the gateway calls a function in course.proto.
-// Each handler gets (call, callback): call.request = input, callback(err, output).
+// CONTROLLER: the logic for each function in course.proto.
+// The View node calls these over gRPC. Each gets (call, callback): call.request = input, callback(err, output).
 const { grpc } = require("../loadProto");
 const Course = require("../models/courseModel");
 

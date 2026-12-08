@@ -9,7 +9,7 @@ const courseRoutes = require("./routes/courseRoutes");
 const app = express();
 app.use(express.json());
 
-// ---------- API (Controllers) ----------
+// ---------- API (forwarded to service nodes over gRPC) ----------
 app.use("/api/courses", courseRoutes);
 // Coming next: /api/auth, /api/enrollments, /api/grades
 
