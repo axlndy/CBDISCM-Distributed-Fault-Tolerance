@@ -1,11 +1,16 @@
-// Shown in place of a feature when its node is down.
-// The rest of the app (navbar, other pages) keeps working.
-export default function ServiceDown({ message, onRetry }) {
+// Shown in place of a feature when its node is down or the request failed.
+// The rest of the app (top bar, other pages) keeps working.
+export default function ServiceDown({ error, onRetry }) {
+  const title = error?.serviceDown ? "This feature is unavailable right now" : "Something went wrong";
   return (
-    <div className="service-down">
-      <strong>⚠️ Feature temporarily unavailable</strong>
-      <p>{message}</p>
-      {onRetry && <button onClick={onRetry}>Try again</button>}
+    <div className="notice notice-error" role="alert">
+      <h3>{title}</h3>
+      <p>{error?.message}</p>
+      {onRetry && (
+        <button className="btn btn-small" onClick={onRetry}>
+          Try again
+        </button>
+      )}
     </div>
   );
 }

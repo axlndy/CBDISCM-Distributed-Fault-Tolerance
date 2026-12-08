@@ -164,6 +164,30 @@ Requirements: Node.js 20+, and a PostgreSQL database (local install or Supabase)
    ```
    Open **http://localhost:5173**. (Or run `npm run build` once and open http://localhost:4000.)
 
+## UI (View node)
+
+### Preview the whole UI without the backend (mock mode)
+
+The pages for login, enrolling and grades can be viewed before the Auth, Enrollment and Grades nodes exist. Mock mode uses fake data inside the browser.
+
+```bash
+cd view-node/client
+npm install
+npm run dev:mock
+```
+
+Open **http://localhost:5173** and log in with `12012345` (student) or `F001` (faculty), password `password`. Mock data resets on refresh.
+
+Normal mode (`npm run dev`, or Docker) calls the real nodes, so login only works once the Auth node is built.
+
+### API the pages expect
+
+Each file in `view-node/client/src/api/` lists the exact endpoints and data its page uses (`auth.js`, `courses.js`, `enrollments.js`, `grades.js`). Backend people: match those shapes in your routes and `.proto` files.
+
+### Design rules
+
+Simple style: green top bar (La Salle green `#00703C`), light gray page, white tables. Everything is in `view-node/client/src/styles.css`. Reuse the existing classes and components (`PageHeader`, `ServiceDown`, `SeatsBar`) instead of adding new styles, so every page looks the same.
+
 ## Fault tolerance test
 
 With everything running in Docker:

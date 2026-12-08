@@ -1,0 +1,40 @@
+// Top bar + page area for every page after login.
+// The links change depending on who is logged in (student or faculty).
+import { NavLink, Outlet, useNavigate } from "react-router-dom";
+import { useAuth } from "../auth/AuthContext";
+
+export default function Layout() {
+  const { user, logout } = useAuth();
+  const navigate = useNavigate();
+
+  async function handleLogout() {
+    await logout();
+    navigate("/login");
+  }
+
+  return (
+    <>
+      <header className="topbar">
+        <NavLink to="/courses" className="wordmark">
+          Online Enrollment
+        </NavLink>
+        <nav>
+          <NavLink to="/courses">Courses</NavLink>
+          {user.role === "student" && <NavLink to="/grades">My grades</NavLink>}
+          {user.role === "faculty" && <NavLink to="/upload-grades">Upload grades</NavLink>}
+        </nav>
+        <div className="user">
+          <span>
+            <strong>{user.name}</strong> ({user.id_number})
+          </span>
+          <button className="btn-link" onClick={handleLogout}>
+            Log out
+          </button>
+        </div>
+      </header>
+      <main className="page">
+        <Outlet />
+      </main>
+    </>
+  );
+}

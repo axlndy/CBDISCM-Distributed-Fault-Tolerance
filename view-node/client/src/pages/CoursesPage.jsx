@@ -1,18 +1,31 @@
 import { useCallback, useEffect, useState } from "react";
-import { apiGet } from "../api/client";
+import { listCourses } from "../api/courses";
+import { enroll, myEnrollments } from "../api/enrollments";
+import { useAuth } from "../auth/AuthContext";
+import PageHeader from "../components/PageHeader";
+import SeatsBar from "../components/SeatsBar";
 import ServiceDown from "../components/ServiceDown";
 
 export default function CoursesPage() {
+  const { user } = useAuth();
+  const isStudent = user.role === "student";
+
   const [courses, setCourses] = useState([]);
   const [openOnly, setOpenOnly] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
-  const load = useCallback(async () => {
+  // Enrollment comes from a different node, so it fails on its own
+  const [enrolledIds, setEnrolledIds] = useState(new Set());
+  const [enrollError, setEnrollError] = useState(null);
+  const [busyId, setBusyId] = useState(null);
+  const [message, setMessage] = useState(null);
+
+  const loadCourses = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
-      setCourses(await apiGet(`/courses?open=${openOnly}`));
+      setCourses(await listCourses({ openOnly }));
     } catch (err) {
       setError(err);
     } finally {
@@ -20,66 +33,148 @@ export default function CoursesPage() {
     }
   }, [openOnly]);
 
+  const loadEnrollments = useCallback(async () => {
+    if (!isStudent) return;
+    setEnrollError(null);
+    try {
+      const rows = await myEnrollments();
+      setEnrolledIds(new Set(rows.map((r) => r.course_id)));
+    } catch (err) {
+      setEnrollError(err);
+    }
+  }, [isStudent]);
+
   useEffect(() => {
-    load();
-  }, [load]);
+    loadCourses();
+  }, [loadCourses]);
+
+  useEffect(() => {
+    loadEnrollments();
+  }, [loadEnrollments]);
+
+  async function handleEnroll(course) {
+    setBusyId(course.id);
+    setMessage(null);
+    try {
+      await enroll(course.id);
+      setMessage({ type: "success", text: `You're enrolled in ${course.code} ${course.section}.` });
+      await Promise.all([loadCourses(), loadEnrollments()]);
+    } catch (err) {
+      setMessage({
+        type: "error",
+        text: err.serviceDown ? "Enrollment is unavailable right now. You can still browse courses." : err.message,
+      });
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  const enrolledUnits = courses.filter((c) => enrolledIds.has(c.id)).reduce((sum, c) => sum + c.units, 0);
 
   return (
-    <section>
-      <div className="page-header">
-        <h1>Available Courses</h1>
-        <label>
-          <input type="checkbox" checked={openOnly} onChange={(e) => setOpenOnly(e.target.checked)} />
-          Show open courses only
-        </label>
-      </div>
+    <>
+      <PageHeader
+        title="Courses"
+        description={
+          isStudent
+            ? "Sections offered this term. You can enroll in any open section that still has seats."
+            : "Sections offered this term and how full each one is."
+        }
+        action={
+          <label className="check">
+            <input type="checkbox" checked={openOnly} onChange={(e) => setOpenOnly(e.target.checked)} />
+            Open sections with seats only
+          </label>
+        }
+      />
 
-      {loading && <p>Loading courses…</p>}
-      {!loading && error && <ServiceDown message={error.message} onRetry={load} />}
+      {message && (
+        <div className={`notice notice-${message.type}`} role="status">
+          {message.text}
+        </div>
+      )}
+
+      {isStudent && enrollError && (
+        <div className="notice notice-error" role="alert">
+          <h3>Enrolling is unavailable right now</h3>
+          <p>You can still browse courses. {enrollError.message}</p>
+          <button className="btn btn-small" onClick={loadEnrollments}>
+            Try again
+          </button>
+        </div>
+      )}
+
+      {loading && <p className="muted">Loading courses…</p>}
+      {!loading && error && <ServiceDown error={error} onRetry={loadCourses} />}
 
       {!loading && !error && (
-        <table>
-          <thead>
-            <tr>
-              <th>Code</th>
-              <th>Title</th>
-              <th>Section</th>
-              <th>Units</th>
-              <th>Schedule</th>
-              <th>Faculty</th>
-              <th>Slots</th>
-              <th>Status</th>
-            </tr>
-          </thead>
-          <tbody>
-            {courses.map((c) => {
-              const full = c.enrolled_count >= c.capacity;
-              const status = !c.is_open ? "Closed" : full ? "Full" : "Open";
-              return (
-                <tr key={c.id}>
-                  <td>{c.code}</td>
-                  <td>{c.title}</td>
-                  <td>{c.section}</td>
-                  <td>{c.units}</td>
-                  <td>{c.schedule}</td>
-                  <td>{c.faculty_name}</td>
-                  <td>
-                    {c.enrolled_count}/{c.capacity}
-                  </td>
-                  <td>
-                    <span className={`badge badge-${status.toLowerCase()}`}>{status}</span>
+        <div className="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Course</th>
+                <th>Section</th>
+                <th className="num">Units</th>
+                <th>Schedule</th>
+                <th>Faculty</th>
+                <th>Seats taken</th>
+                <th>{isStudent ? "" : "Status"}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {courses.map((c) => {
+                const full = c.enrolled_count >= c.capacity;
+                const enrolled = enrolledIds.has(c.id);
+                return (
+                  <tr key={c.id}>
+                    <td>
+                      <div className="mono">{c.code}</div>
+                      <div className="muted">{c.title}</div>
+                    </td>
+                    <td className="mono">{c.section}</td>
+                    <td className="num">{c.units}</td>
+                    <td>{c.schedule}</td>
+                    <td>{c.faculty_name}</td>
+                    <td>
+                      <SeatsBar taken={c.enrolled_count} capacity={c.capacity} />
+                    </td>
+                    <td>
+                      {enrolled ? (
+                        <span className="tag tag-enrolled">Enrolled</span>
+                      ) : !c.is_open ? (
+                        <span className="tag tag-closed">Closed</span>
+                      ) : full ? (
+                        <span className="tag tag-full">Full</span>
+                      ) : isStudent && !enrollError ? (
+                        <button className="btn btn-small" onClick={() => handleEnroll(c)} disabled={busyId !== null}>
+                          {busyId === c.id ? "Enrolling…" : "Enroll"}
+                        </button>
+                      ) : (
+                        <span className="tag tag-open">Open</span>
+                      )}
+                    </td>
+                  </tr>
+                );
+              })}
+              {courses.length === 0 && (
+                <tr>
+                  <td colSpan="7" className="muted">
+                    No sections match.
                   </td>
                 </tr>
-              );
-            })}
-            {courses.length === 0 && (
-              <tr>
-                <td colSpan="8">No courses found.</td>
-              </tr>
-            )}
-          </tbody>
-        </table>
+              )}
+            </tbody>
+          </table>
+          {isStudent && !enrollError && (
+            <div className="table-foot">
+              <span>Enrolled this term</span>
+              <span className="mono">
+                {enrolledIds.size} {enrolledIds.size === 1 ? "section" : "sections"} ({enrolledUnits} units)
+              </span>
+            </div>
+          )}
+        </div>
       )}
-    </section>
+    </>
   );
 }

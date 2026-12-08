@@ -1,23 +1,44 @@
-import { NavLink, Navigate, Route, Routes } from "react-router-dom";
+import { Navigate, Route, Routes } from "react-router-dom";
+import RequireAuth from "./auth/RequireAuth";
+import Layout from "./components/Layout";
 import CoursesPage from "./pages/CoursesPage";
+import LoginPage from "./pages/LoginPage";
+import MyGradesPage from "./pages/MyGradesPage";
+import UploadGradesPage from "./pages/UploadGradesPage";
 
+// Only /login can be opened without logging in.
 export default function App() {
   return (
-    <div className="app">
-      <header className="navbar">
-        <span className="brand">Online Enrollment</span>
-        <nav>
-          <NavLink to="/courses">Courses</NavLink>
-          {/* Coming next: Login, Enroll, My Grades, Upload Grades */}
-        </nav>
-      </header>
+    <Routes>
+      <Route path="/login" element={<LoginPage />} />
 
-      <main className="content">
-        <Routes>
-          <Route path="/" element={<Navigate to="/courses" replace />} />
-          <Route path="/courses" element={<CoursesPage />} />
-        </Routes>
-      </main>
-    </div>
+      <Route
+        element={
+          <RequireAuth>
+            <Layout />
+          </RequireAuth>
+        }
+      >
+        <Route path="/courses" element={<CoursesPage />} />
+        <Route
+          path="/grades"
+          element={
+            <RequireAuth role="student">
+              <MyGradesPage />
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="/upload-grades"
+          element={
+            <RequireAuth role="faculty">
+              <UploadGradesPage />
+            </RequireAuth>
+          }
+        />
+      </Route>
+
+      <Route path="*" element={<Navigate to="/courses" replace />} />
+    </Routes>
   );
 }
