@@ -1,0 +1,33 @@
+syntax = "proto3";
+
+package enrollment;
+
+// gRPC contract for the Enrollment Service.
+service EnrollmentService {
+rpc Enroll (EnrollRequest) returns (Enrollment);
+rpc ListMyEnrollments (ListMyEnrollmentsRequest)
+returns (ListMyEnrollmentsResponse);
+}
+
+// Request to enroll a student in a course.
+message EnrollRequest {
+string student_id = 1;
+int32 course_id = 2;
+}
+
+// Details of a successful enrollment.
+message Enrollment {
+string student_id = 1;
+int32 course_id = 2;
+string enrolled_at = 3;
+}
+
+// Request to retrieve a student's current-term enrollments.
+message ListMyEnrollmentsRequest {
+string student_id = 1;
+}
+
+// Response containing the student's enrollments.
+message ListMyEnrollmentsResponse {
+repeated Enrollment enrollments = 1;
+}
