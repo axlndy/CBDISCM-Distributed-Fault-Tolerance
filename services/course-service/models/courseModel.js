@@ -1,17 +1,46 @@
 // MODEL: the only file that talks to the database for courses.
 const pool = require("../db");
 
-const BASE_QUERY = `
-  SELECT c.id, c.code, c.title, c.section, c.units, c.capacity,
-         c.enrolled_count, c.is_open, c.schedule,
-         COALESCE(u.name, 'TBA') AS faculty_name
-  FROM courses c
-  LEFT JOIN users u ON u.id = c.faculty_id
+// Builds the schedule text from course_schedules, e.g. "MW 09:15-10:45".
+// Days with the same time are grouped; day letters: M T W H(Thu) F S.
+const SCHEDULE_TEXT = `
+  SELECT string_agg(t.days || ' ' || t.times, ', ' ORDER BY t.first_day, t.times)
+  FROM (
+    SELECT
+      string_agg(
+        CASE s.day WHEN 'Mon' THEN 'M' WHEN 'Tue' THEN 'T' WHEN 'Wed' THEN 'W'
+                   WHEN 'Thu' THEN 'H' WHEN 'Fri' THEN 'F' WHEN 'Sat' THEN 'S' END,
+        '' ORDER BY s.day
+      ) AS days,
+      to_char(s.start_time, 'HH24:MI') || '-' || to_char(s.end_time, 'HH24:MI') AS times,
+      min(s.day) AS first_day
+    FROM course_schedules s
+    WHERE s.course_id = c.id
+    GROUP BY s.start_time, s.end_time
+  ) t
 `;
 
+// Faculty name for display, e.g. "Maria Santos" or "Carlos Mendoza Jr."
+const FACULTY_NAME = `concat_ws(' ', u.first_name, u.last_name, u.suffix)`;
+
+// Term label, e.g. "AY 2026-2027, Term 1"
+const TERM_LABEL = `'AY ' || t.start_year || '-' || (t.start_year + 1) || ', Term ' || t.term_number`;
+
+const BASE_QUERY = `
+  SELECT c.id, c.code, c.title, c.section, c.units, c.capacity,
+         c.enrolled_count, c.is_open, c.modality::text AS modality,
+         COALESCE((${SCHEDULE_TEXT}), 'TBA') AS schedule,
+         COALESCE(${FACULTY_NAME}, 'TBA') AS faculty_name,
+         ${TERM_LABEL} AS term
+  FROM courses c
+  JOIN terms t ON t.id = c.term_id
+  LEFT JOIN users u ON u.id_number = c.faculty_id
+`;
+
+// Only sections offered in the current term
 async function findAll({ openOnly }) {
-  const where = openOnly ? "WHERE c.is_open = TRUE AND c.enrolled_count < c.capacity" : "";
-  const { rows } = await pool.query(`${BASE_QUERY} ${where} ORDER BY c.code, c.section`);
+  const open = openOnly ? "AND c.is_open = TRUE AND c.enrolled_count < c.capacity" : "";
+  const { rows } = await pool.query(`${BASE_QUERY} WHERE t.is_current ${open} ORDER BY c.code, c.section`);
   return rows;
 }
 

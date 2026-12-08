@@ -176,7 +176,7 @@ npm install
 npm run dev:mock
 ```
 
-Open **http://localhost:5173** and log in with `12012345` (student) or `F001` (faculty), password `password`. Mock data resets on refresh.
+Open **http://localhost:5173** and log in with `12012345` (student) or `10000001` (faculty), password `password`. Mock data resets on refresh.
 
 Normal mode (`npm run dev`, or Docker) calls the real nodes, so login only works once the Auth node is built.
 
@@ -224,10 +224,18 @@ All machines must be on the same network, and the gRPC ports (50051–50054) mus
 
 | ID number | Name | Role |
 |---|---|---|
-| F001 | Prof. Maria Santos | faculty |
-| F002 | Prof. Jose Reyes | faculty |
-| 12012345 | Juan Dela Cruz | student |
+| 10000001 | Maria Cruz Santos | faculty |
+| 10000002 | Jose Lim Reyes | faculty |
+| 12012345 | Juan Santos Dela Cruz | student |
 | 12054321 | Ana Villanueva | student |
+| 12100001 | Carlos Garcia Mendoza Jr. | student |
+
+Current term: **AY 2026-2027, Term 1**. Juan and Carlos are enrolled in CBDISCM S11; Juan and Ana have grades from two past terms.
+
+## Database
+
+Tables, columns and relationships: see [`db/SCHEMA.md`](db/SCHEMA.md). The SQL is in `db/init.sql`.
+After changing `init.sql`, reset the database with `docker compose down -v`, then `docker compose up -d --build`.
 
 ## Progress
 

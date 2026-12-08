@@ -8,6 +8,7 @@ service CourseService {
   rpc GetCourse (GetCourseRequest) returns (Course);
 }
 
+// Lists sections offered in the CURRENT term only
 message ListCoursesRequest {
   bool open_only = 1;   // true = only courses students can still enroll in
 }
@@ -26,7 +27,9 @@ message Course {
   int32 enrolled_count = 7;
   bool is_open = 8;
   string faculty_name = 9;
-  string schedule = 10;
+  string schedule = 10;    // e.g. "MW 09:15-10:45"
+  string modality = 11;    // "Full Online" | "Full F2F" | "Hybrid"
+  string term = 12;        // e.g. "AY 2026-2027, Term 1"
 }
 
 message ListCoursesResponse {

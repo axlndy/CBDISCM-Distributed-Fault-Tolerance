@@ -1,8 +1,9 @@
-// ENROLLMENT API (handled by the Enrollment node) - students only
+// ENROLLMENT API (handled by the Enrollment node). Students only, current term only.
+// The student is taken from the login token, never from the request body.
 //
-// GET  /api/enrollments/me             -> [{ course_id, term }]
+// GET  /api/enrollments/me             -> [{ student_id: "12012345", course_id }]
 // POST /api/enrollments  body { course_id }
-//   -> { student_id, course_id, term }
+//   -> { student_id, course_id }
 //   errors (400) with a message, e.g. "CSOPESY S11 is already full."
 import { api, MOCK } from "./client";
 import { mock } from "./mock";

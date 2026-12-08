@@ -1,41 +1,48 @@
 // MOCK DATA: only used when running `npm run dev:mock`.
 // Lets the UI be built and checked before the Auth, Enrollment and Grades nodes exist.
-// Everything resets when the page is refreshed.
+// Matches the sample data in db/init.sql. Everything resets when the page is refreshed.
 //
-// Test accounts (mock only):
-//   student  12012345 / password
-//   faculty  F001     / password
+// Test accounts (mock only, password "password"):
+//   student  12012345 (Juan Dela Cruz)
+//   faculty  10000001 (Maria Santos)
 
 const wait = (ms = 250) => new Promise((r) => setTimeout(r, ms));
 
+const CURRENT_TERM = "AY 2026-2027, Term 1";
+
 const users = [
-  { id: 1, id_number: "F001", name: "Prof. Maria Santos", role: "faculty" },
-  { id: 2, id_number: "F002", name: "Prof. Jose Reyes", role: "faculty" },
-  { id: 3, id_number: "12012345", name: "Juan Dela Cruz", role: "student" },
-  { id: 4, id_number: "12054321", name: "Ana Villanueva", role: "student" },
+  { id_number: "10000001", first_name: "Maria", middle_name: "Cruz", last_name: "Santos", suffix: null, role: "faculty" },
+  { id_number: "10000002", first_name: "Jose", middle_name: "Lim", last_name: "Reyes", suffix: null, role: "faculty" },
+  { id_number: "12012345", first_name: "Juan", middle_name: "Santos", last_name: "Dela Cruz", suffix: null, role: "student" },
+  { id_number: "12054321", first_name: "Ana", middle_name: null, last_name: "Villanueva", suffix: null, role: "student" },
+  { id_number: "12100001", first_name: "Carlos", middle_name: "Garcia", last_name: "Mendoza", suffix: "Jr.", role: "student" },
 ];
 
+// Current-term sections (what the Course node returns)
 const courses = [
-  { id: 1, code: "CBDISCM", title: "Distributed Computing", section: "S11", units: 3, capacity: 40, enrolled_count: 12, is_open: true, faculty_id: 1, faculty_name: "Prof. Maria Santos", schedule: "MW 09:15–10:45" },
-  { id: 2, code: "STDISCM", title: "Parallel Computing", section: "S12", units: 3, capacity: 35, enrolled_count: 35, is_open: true, faculty_id: 1, faculty_name: "Prof. Maria Santos", schedule: "TH 11:00–12:30" },
-  { id: 3, code: "CSOPESY", title: "Operating Systems", section: "S11", units: 3, capacity: 40, enrolled_count: 37, is_open: true, faculty_id: 2, faculty_name: "Prof. Jose Reyes", schedule: "MW 12:45–14:15" },
-  { id: 4, code: "CSADPRG", title: "Advanced Programming", section: "S13", units: 3, capacity: 30, enrolled_count: 5, is_open: true, faculty_id: 2, faculty_name: "Prof. Jose Reyes", schedule: "TH 14:30–16:00" },
-  { id: 5, code: "CCPROG3", title: "Object-Oriented Programming", section: "S15", units: 3, capacity: 40, enrolled_count: 18, is_open: false, faculty_id: 1, faculty_name: "Prof. Maria Santos", schedule: "MW 16:15–17:45" },
+  { id: 1, code: "CBDISCM", title: "Distributed Computing", section: "S11", units: 3, modality: "Hybrid", capacity: 40, enrolled_count: 12, is_open: true, faculty_id: "10000001", faculty_name: "Maria Santos", schedule: "MW 09:15-10:45", term: CURRENT_TERM },
+  { id: 2, code: "STDISCM", title: "Parallel Computing", section: "S12", units: 3, modality: "Full F2F", capacity: 35, enrolled_count: 35, is_open: true, faculty_id: "10000001", faculty_name: "Maria Santos", schedule: "TH 11:00-12:30", term: CURRENT_TERM },
+  { id: 3, code: "CSOPESY", title: "Operating Systems", section: "S11", units: 3, modality: "Full Online", capacity: 40, enrolled_count: 37, is_open: true, faculty_id: "10000002", faculty_name: "Jose Reyes", schedule: "MW 12:45-14:15", term: CURRENT_TERM },
+  { id: 4, code: "CSADPRG", title: "Advanced Programming", section: "S13", units: 3, modality: "Full F2F", capacity: 30, enrolled_count: 5, is_open: true, faculty_id: "10000002", faculty_name: "Jose Reyes", schedule: "TH 14:30-16:00", term: CURRENT_TERM },
+  { id: 5, code: "CCPROG3", title: "Object-Oriented Programming", section: "S15", units: 3, modality: "Hybrid", capacity: 40, enrolled_count: 18, is_open: false, faculty_id: "10000001", faculty_name: "Maria Santos", schedule: "MW 16:15-17:45", term: CURRENT_TERM },
 ];
 
-const enrollments = [{ student_id: 3, course_id: 1, term: "AY2026-T1" }];
+const enrollments = [
+  { student_id: "12012345", course_id: 1 },
+  { student_id: "12100001", course_id: 1 },
+];
 
 const grades = [
-  { student_id: 3, code: "CCPROG2", title: "Programming with Structured Data Types", units: 3, term: "AY2025-T2", grade: 3.0 },
-  { student_id: 3, code: "CSARCH1", title: "Computer Architecture 1", units: 3, term: "AY2025-T2", grade: 2.5 },
-  { student_id: 3, code: "MTH101A", title: "Discrete Mathematics", units: 3, term: "AY2025-T2", grade: 0.0 },
-  { student_id: 3, code: "CCPROG3", title: "Object-Oriented Programming", units: 3, term: "AY2025-T3", grade: 3.5 },
-  { student_id: 3, code: "CSALGCM", title: "Algorithms and Complexity", units: 3, term: "AY2025-T3", grade: 4.0 },
-  { student_id: 3, code: "CCDSTRU", title: "Data Structures", units: 3, term: "AY2025-T3", grade: 3.0 },
+  { student_id: "12012345", code: "CCPROG2", title: "Programming with Structured Data Types", units: 3, term: "AY 2025-2026, Term 2", grade: 3.0 },
+  { student_id: "12012345", code: "CSARCH1", title: "Computer Architecture 1", units: 3, term: "AY 2025-2026, Term 2", grade: 2.5 },
+  { student_id: "12012345", code: "MTH101A", title: "Discrete Mathematics", units: 3, term: "AY 2025-2026, Term 2", grade: 0.0 },
+  { student_id: "12012345", code: "CCPROG3", title: "Object-Oriented Programming", units: 3, term: "AY 2025-2026, Term 3", grade: 3.5 },
+  { student_id: "12012345", code: "CSALGCM", title: "Algorithms and Complexity", units: 3, term: "AY 2025-2026, Term 3", grade: 4.0 },
+  { student_id: "12012345", code: "CCDSTRU", title: "Data Structures", units: 3, term: "AY 2025-2026, Term 3", grade: 3.0 },
 ];
 
 // course_id -> { student_id -> grade }
-const uploaded = { 1: {} };
+const uploaded = {};
 
 let currentUser = null;
 
@@ -58,13 +65,13 @@ export const mock = {
       throw err;
     }
     currentUser = user;
-    return { token: `mock-token-${user.id}`, user };
+    return { token: `mock-token-${user.id_number}`, user };
   },
 
   async me(token) {
     await wait(50);
-    const id = Number(String(token).replace("mock-token-", ""));
-    currentUser = users.find((u) => u.id === id) || null;
+    const id = String(token).replace("mock-token-", "");
+    currentUser = users.find((u) => u.id_number === id) || null;
     if (!currentUser) throw new Error("Session expired.");
     return currentUser;
   },
@@ -83,7 +90,7 @@ export const mock = {
   async myEnrollments() {
     await wait();
     const user = requireUser();
-    return enrollments.filter((e) => e.student_id === user.id).map((e) => ({ ...e }));
+    return enrollments.filter((e) => e.student_id === user.id_number).map((e) => ({ ...e }));
   },
 
   async enroll(course_id) {
@@ -93,11 +100,11 @@ export const mock = {
     if (!course) throw new Error("Course not found.");
     if (!course.is_open) throw new Error(`${course.code} is closed for enrollment.`);
     if (course.enrolled_count >= course.capacity) throw new Error(`${course.code} ${course.section} is already full.`);
-    if (enrollments.some((e) => e.student_id === user.id && e.course_id === course_id)) {
+    if (enrollments.some((e) => e.student_id === user.id_number && e.course_id === course_id)) {
       throw new Error(`You're already enrolled in ${course.code}.`);
     }
     course.enrolled_count += 1;
-    const enrollment = { student_id: user.id, course_id, term: "AY2026-T1" };
+    const enrollment = { student_id: user.id_number, course_id };
     enrollments.push(enrollment);
     return enrollment;
   },
@@ -105,28 +112,32 @@ export const mock = {
   async myGrades() {
     await wait();
     const user = requireUser();
-    return grades.filter((g) => g.student_id === user.id);
+    return grades.filter((g) => g.student_id === user.id_number);
   },
 
   async facultyCourses() {
     await wait();
     const user = requireUser();
-    return courses.filter((c) => c.faculty_id === user.id);
+    return courses.filter((c) => c.faculty_id === user.id_number);
   },
 
   async roster(course_id) {
     await wait();
-    const students = users.filter((u) => u.role === "student");
     const saved = uploaded[course_id] || {};
-    return students.map((s) => ({
-      student_id: s.id,
-      id_number: s.id_number,
-      name: s.name,
-      grade: saved[s.id] ?? null,
-    }));
+    return enrollments
+      .filter((e) => e.course_id === course_id)
+      .map((e) => users.find((u) => u.id_number === e.student_id))
+      .map((s) => ({
+        student_id: s.id_number,
+        first_name: s.first_name,
+        middle_name: s.middle_name,
+        last_name: s.last_name,
+        suffix: s.suffix,
+        grade: saved[s.id_number] ?? null,
+      }));
   },
 
-  async uploadGrades(course_id, term, entries) {
+  async uploadGrades(course_id, entries) {
     await wait(400);
     uploaded[course_id] = uploaded[course_id] || {};
     entries.forEach((e) => {

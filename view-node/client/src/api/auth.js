@@ -1,9 +1,12 @@
 // AUTH API (handled by the Auth node)
 //
 // POST /api/auth/login    body { id_number, password }
-//   -> { token, user: { id, id_number, name, role: "student" | "faculty" } }
-// GET  /api/auth/me       (token in header)  -> { id, id_number, name, role }
+//   -> { token, user }
+// GET  /api/auth/me       (token in header)  -> user
 // POST /api/auth/logout   (token in header)  -> { ok: true }
+//
+// user = { id_number: "12012345", first_name, middle_name | null, last_name, suffix | null,
+//          role: "student" | "faculty" }
 import { api, MOCK } from "./client";
 import { mock } from "./mock";
 

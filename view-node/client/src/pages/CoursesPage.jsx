@@ -69,6 +69,7 @@ export default function CoursesPage() {
     }
   }
 
+  const term = courses[0]?.term;
   const enrolledUnits = courses.filter((c) => enrolledIds.has(c.id)).reduce((sum, c) => sum + c.units, 0);
 
   return (
@@ -76,9 +77,10 @@ export default function CoursesPage() {
       <PageHeader
         title="Courses"
         description={
-          isStudent
-            ? "Sections offered this term. You can enroll in any open section that still has seats."
-            : "Sections offered this term and how full each one is."
+          `${term ? `${term}. ` : ""}` +
+          (isStudent
+            ? "You can enroll in any open section that still has seats."
+            : "Sections offered this term and how full each one is.")
         }
         action={
           <label className="check">
@@ -115,6 +117,7 @@ export default function CoursesPage() {
                 <th>Course</th>
                 <th>Section</th>
                 <th className="num">Units</th>
+                <th>Modality</th>
                 <th>Schedule</th>
                 <th>Faculty</th>
                 <th>Seats taken</th>
@@ -133,6 +136,7 @@ export default function CoursesPage() {
                     </td>
                     <td className="mono">{c.section}</td>
                     <td className="num">{c.units}</td>
+                    <td>{c.modality}</td>
                     <td>{c.schedule}</td>
                     <td>{c.faculty_name}</td>
                     <td>
@@ -158,7 +162,7 @@ export default function CoursesPage() {
               })}
               {courses.length === 0 && (
                 <tr>
-                  <td colSpan="7" className="muted">
+                  <td colSpan="8" className="muted">
                     No sections match.
                   </td>
                 </tr>

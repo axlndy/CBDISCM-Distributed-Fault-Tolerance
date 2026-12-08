@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { facultyCourses, roster, uploadGrades } from "../api/grades";
 import PageHeader from "../components/PageHeader";
 import ServiceDown from "../components/ServiceDown";
+import { compareByLastName, formatName } from "../utils/names";
 
 const GRADE_OPTIONS = ["4.0", "3.5", "3.0", "2.5", "2.0", "1.5", "1.0", "0.0"];
 
@@ -13,7 +14,6 @@ function normalizeGrade(text) {
   const fixed = Number(trimmed).toFixed(1);
   return GRADE_OPTIONS.includes(fixed) ? fixed : null;
 }
-const CURRENT_TERM = "AY2026-T1";
 
 export default function UploadGradesPage() {
   const [courses, setCourses] = useState([]);
@@ -46,7 +46,7 @@ export default function UploadGradesPage() {
     setEdits({});
     setMessage(null);
     try {
-      setStudents(await roster(Number(courseId)));
+      setStudents((await roster(Number(courseId))).sort(compareByLastName));
     } catch (err) {
       setError(err);
     } finally {
@@ -76,10 +76,11 @@ export default function UploadGradesPage() {
     setSaving(true);
     setMessage(null);
     try {
-      const entries = changed.map(([student_id, grade]) => ({ student_id: Number(student_id), grade: Number(grade) }));
-      const { saved } = await uploadGrades(Number(courseId), CURRENT_TERM, entries);
+      // student_id is the 8-digit ID number (a string), so it's sent as-is
+      const entries = changed.map(([student_id, grade]) => ({ student_id, grade: Number(grade) }));
+      const { saved } = await uploadGrades(Number(courseId), entries);
       setMessage({ type: "success", text: `Saved ${saved} ${saved === 1 ? "grade" : "grades"}.` });
-      setStudents(await roster(Number(courseId)));
+      setStudents((await roster(Number(courseId))).sort(compareByLastName));
       setEdits({});
     } catch (err) {
       setMessage({
@@ -97,7 +98,7 @@ export default function UploadGradesPage() {
     <>
       <PageHeader
         title="Upload grades"
-        description={`Pick one of your sections, set each student's final grade, then save. Term: ${CURRENT_TERM}.`}
+        description={`${courses[0]?.term ? `${courses[0].term}. ` : ""}Pick one of your sections, set each student's final grade, then save.`}
       />
 
       {coursesError && <ServiceDown error={coursesError} onRetry={loadCourses} />}
@@ -147,8 +148,8 @@ export default function UploadGradesPage() {
                     const isChanged = !isInvalid && normalizeGrade(value) !== null && normalizeGrade(value) !== saved;
                     return (
                       <tr key={s.student_id}>
-                        <td className="mono">{s.id_number}</td>
-                        <td>{s.name}</td>
+                        <td className="mono">{s.student_id}</td>
+                        <td>{formatName(s, "list")}</td>
                         <td className="mono muted">{saved || "None"}</td>
                         <td>
                           {/* Type a grade or pick one from the list */}
@@ -163,7 +164,7 @@ export default function UploadGradesPage() {
                               const normalized = normalizeGrade(value);
                               if (normalized) setEdits((prev) => ({ ...prev, [s.student_id]: normalized }));
                             }}
-                            aria-label={`Grade for ${s.name}`}
+                            aria-label={`Grade for ${formatName(s)}`}
                             aria-invalid={isInvalid}
                           />
                         </td>

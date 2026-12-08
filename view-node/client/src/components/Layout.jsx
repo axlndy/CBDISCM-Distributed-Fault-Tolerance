@@ -2,6 +2,7 @@
 // The links change depending on who is logged in (student or faculty).
 import { NavLink, Outlet, useNavigate } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext";
+import { formatName } from "../utils/names";
 
 export default function Layout() {
   const { user, logout } = useAuth();
@@ -25,7 +26,7 @@ export default function Layout() {
         </nav>
         <div className="user">
           <span>
-            <strong>{user.name}</strong> ({user.id_number})
+            <strong>{formatName(user)}</strong> ({user.id_number})
           </span>
           <button className="btn-link" onClick={handleLogout}>
             Log out

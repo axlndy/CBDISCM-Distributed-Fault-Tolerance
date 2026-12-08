@@ -1,13 +1,15 @@
 // GRADES API (handled by the Grades node)
+// The student/faculty is taken from the login token, never from the request body.
 //
 // Student:
 // GET  /api/grades/me
-//   -> [{ code, title, units, term, grade }]
+//   -> [{ code, title, units, term: "AY 2025-2026, Term 3", grade }]   (all past terms)
 //
-// Faculty:
-// GET  /api/grades/courses                -> courses this faculty teaches (same shape as /api/courses)
-// GET  /api/grades/roster/:courseId       -> [{ student_id, id_number, name, grade | null }]
-// POST /api/grades  body { course_id, term, grades: [{ student_id, grade }] }
+// Faculty (current term only):
+// GET  /api/grades/courses                -> sections this faculty teaches (same shape as /api/courses)
+// GET  /api/grades/roster/:courseId
+//   -> [{ student_id: "12012345", first_name, middle_name, last_name, suffix, grade | null }]
+// POST /api/grades  body { course_id, grades: [{ student_id: "12012345", grade: 3.5 }] }
 //   -> { saved: <number> }
 import { api, MOCK } from "./client";
 import { mock } from "./mock";
@@ -18,5 +20,5 @@ export const facultyCourses = () => (MOCK ? mock.facultyCourses() : api("GET", "
 
 export const roster = (courseId) => (MOCK ? mock.roster(courseId) : api("GET", `/grades/roster/${courseId}`));
 
-export const uploadGrades = (course_id, term, grades) =>
-  MOCK ? mock.uploadGrades(course_id, term, grades) : api("POST", "/grades", { course_id, term, grades });
+export const uploadGrades = (course_id, grades) =>
+  MOCK ? mock.uploadGrades(course_id, grades) : api("POST", "/grades", { course_id, grades });
