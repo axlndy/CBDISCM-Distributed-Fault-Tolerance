@@ -1,0 +1,71 @@
+syntax = "proto3";
+
+package analytics;
+
+service AnalyticsService {
+  rpc GetStudentAnalytics (GetStudentAnalyticsRequest) returns (StudentAnalyticsResponse);
+  rpc GetFacultyAnalytics (GetFacultyAnalyticsRequest) returns (FacultyAnalyticsResponse);
+}
+
+message GetStudentAnalyticsRequest {
+  string student_id = 1;
+}
+
+message GetFacultyAnalyticsRequest {
+  string faculty_id = 1;
+}
+
+message GradeBucket {
+  string grade = 1;
+  int32 count = 2;
+}
+
+message TermSummary {
+  string term = 1;
+  int32 start_year = 2;
+  int32 term_number = 3;
+  int32 units = 4;
+  int32 course_count = 5;
+  double term_gpa = 6;
+  double lowest_grade = 7;
+  string standing = 8;
+}
+
+message StudentAnalyticsResponse {
+  bool has_gpa = 1;
+  double cumulative_gpa = 2;
+  int32 total_units_completed = 3;
+  int32 total_courses_graded = 4;
+  int32 current_term_units = 5;
+  int32 current_term_courses = 6;
+  int32 first_honors_terms = 7;
+  int32 second_honors_terms = 8;
+  repeated TermSummary terms = 9;
+  repeated GradeBucket grade_distribution = 10;
+}
+
+message SectionAnalytics {
+  int32 course_id = 1;
+  string code = 2;
+  string title = 3;
+  string section = 4;
+  int32 enrolled_count = 5;
+  int32 capacity = 6;
+  int32 graded_count = 7;
+  bool has_average = 8;
+  double average_grade = 9;
+  double pass_rate = 10;
+  repeated GradeBucket distribution = 11;
+}
+
+message FacultyAnalyticsResponse {
+  string current_term = 1;
+  int32 total_sections = 2;
+  int32 total_enrolled = 3;
+  int32 total_capacity = 4;
+  int32 total_graded = 5;
+  bool has_overall_average = 6;
+  double overall_average = 7;
+  repeated SectionAnalytics sections = 8;
+  repeated GradeBucket overall_distribution = 9;
+}

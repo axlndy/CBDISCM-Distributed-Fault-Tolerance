@@ -156,6 +156,24 @@ services:
         condition: service_healthy
     restart: unless-stopped
 
+  # ---------- ANALYTICS NODE (bonus #2: academic & faculty analytics) ----------
+  analytics-service:
+    build:
+      context: .
+      dockerfile: services/analytics-service/Dockerfile
+    container_name: analytics-service
+    environment:
+      PORT: 50056
+      DATABASE_URL: postgres://enrollment:enrollment@postgres:5432/enrollment
+      DATABASE_REPLICA_URL: postgres://enrollment:enrollment@postgres-replica:5432/enrollment
+      SERVICE_NAME: analytics-service
+    ports:
+      - "50056:50056"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+
   # ---------- VIEW NODE (React + Express gateway) ----------
   view-node:
     build:
@@ -171,6 +189,10 @@ services:
       GRADES_SERVICE_URL: grades-service:50054
       SCHEDULE_SERVICE_URL: schedule-service:50055
       GRPC_DEADLINE_MS: 2000
+      ANALYTICS_SERVICE_URL: analytics-service:50056
+      DB_PRIMARY_HOST: postgres:5432
+      DB_REPLICA_HOST: postgres-replica:5432
+
     ports:
       - "4000:4000"
     # Note: no depends_on for services on purpose. The View node must start
