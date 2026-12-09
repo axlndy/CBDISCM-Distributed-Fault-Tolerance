@@ -258,10 +258,11 @@ After changing `init.sql`, reset the database with `docker compose down -v`, the
 - [x] **Enrollment node (`:50053`):** Enroll in open current-term courses with atomic DB transaction (`FOR UPDATE` seat-locking), confirmation guardrail, and `requireAuth` gateway middleware
 - [x] Fault tolerance: 2-second gRPC deadlines, HTTP 503 graceful degradation, independent node recovery
 - [x] **Bonus #3:** Database connection pooling (`pg.Pool`, `max: 10`) across all active service nodes
+- [x] **Grades node (`:50054`):** Students view previous grades across terms; faculty view class rosters and upload grades (`0.0–4.0`)
+- [x] **Bonus #1:** Redundant database / persistence layer (PostgreSQL primary + streaming read replica with automatic read failover)
 
 ### Upcoming
-- [ ] **Grades node (`:50054`):** Students view previous grades across terms; faculty view class rosters and upload grades (`0.0–4.0`)
 - [ ] **Enrollment enhancement:** Drop enrolled course (`Drop` RPC + UI button)
-- [ ] **Bonus #1:** Redundant database / persistence layer (PostgreSQL primary + streaming read replica with automatic read failover)
+
 - [ ] **Bonus #2:** Additional feature on its own dedicated gRPC node (e.g., Schedule/Conflict-Check node or Academic GPA Analytics node)
 - [ ] Deliverables: Multi-node demo video and architecture/fault-tolerance slides

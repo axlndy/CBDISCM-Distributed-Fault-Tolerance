@@ -1,0 +1,91 @@
+syntax = "proto3";
+
+package grades;
+
+service GradesService {
+  rpc GetMyGrades (GetMyGradesRequest) returns (GetMyGradesResponse);
+  rpc GetFacultyCourses (GetFacultyCoursesRequest) returns (GetFacultyCoursesResponse);
+  rpc GetRoster (GetRosterRequest) returns (GetRosterResponse);
+  rpc UploadGrades (UploadGradesRequest) returns (UploadGradesResponse);
+}
+
+message GetMyGradesRequest {
+  string student_id = 1;
+}
+
+message StudentGrade {
+  int32 id = 1;
+  int32 course_id = 2;
+  string code = 3;
+  string title = 4;
+  string section = 5;
+  int32 units = 6;
+  string term = 7;
+  int32 start_year = 8;
+  int32 term_number = 9;
+  double grade = 10;
+  string uploaded_at = 11;
+}
+
+message GetMyGradesResponse {
+  repeated StudentGrade grades = 1;
+}
+
+message GetFacultyCoursesRequest {
+  string faculty_id = 1;
+}
+
+message FacultyCourse {
+  int32 id = 1;
+  string code = 2;
+  string title = 3;
+  string section = 4;
+  int32 units = 5;
+  string modality = 6;
+  int32 capacity = 7;
+  int32 enrolled_count = 8;
+  bool is_open = 9;
+  string term = 10;
+  string schedule = 11;
+}
+
+message GetFacultyCoursesResponse {
+  repeated FacultyCourse courses = 1;
+}
+
+message GetRosterRequest {
+  int32 course_id = 1;
+  string faculty_id = 2;
+}
+
+message RosterEntry {
+  string student_id = 1;
+  string first_name = 2;
+  string middle_name = 3;
+  string last_name = 4;
+  string suffix = 5;
+  string email = 6;
+  bool has_grade = 7;
+  double grade = 8;
+  string uploaded_at = 9;
+}
+
+message GetRosterResponse {
+  repeated RosterEntry students = 1;
+}
+
+message GradeInput {
+  string student_id = 1;
+  double grade = 2;
+}
+
+message UploadGradesRequest {
+  string faculty_id = 1;
+  int32 course_id = 2;
+  repeated GradeInput grades = 3;
+}
+
+message UploadGradesResponse {
+  bool ok = 1;
+  int32 updated_count = 2;
+}

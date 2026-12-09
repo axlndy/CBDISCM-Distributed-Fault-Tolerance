@@ -7,6 +7,7 @@ const express = require("express");
 const courseRoutes = require("./routes/courseRoutes");
 const authRoutes = require("./routes/authRoutes");
 const enrollmentRoutes = require("./routes/enrollmentRoutes");
+const gradeRoutes = require("./routes/gradeRoutes");
 
 const app = express();
 app.use(express.json());
@@ -15,6 +16,7 @@ app.use(express.json());
 app.use("/api/courses", courseRoutes);
 app.use("/api/auth", authRoutes);
 app.use("/api/enrollments", enrollmentRoutes);
+app.use("/api/grades", gradeRoutes);
 // Coming next: /api/auth, /api/enrollments, /api/grades
 
 app.get("/api/health", (req, res) => res.json({ status: "ok", node: "view-node" }));
