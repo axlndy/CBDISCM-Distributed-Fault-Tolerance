@@ -13,6 +13,9 @@ services:
       DATABASE_URL: postgres://enrollment:enrollment@postgres:5432/enrollment
       DATABASE_REPLICA_URL: postgres://enrollment:enrollment@postgres-replica:5432/enrollment
       SERVICE_NAME: auth-service
+      # More threads for DNS lookups. When the primary is stopped, looking up
+      # "postgres" hangs for seconds and would block lookups of the replica.
+      UV_THREADPOOL_SIZE: 64
       JWT_SECRET: ${JWT_SECRET:-dev-super-secret-change-me}
       JWT_EXPIRES_IN: 8h
     ports:
@@ -93,6 +96,9 @@ services:
       DATABASE_REPLICA_URL: postgres://enrollment:enrollment@postgres-replica:5432/enrollment
       # Name shown in the logs
       SERVICE_NAME: course-service
+      # More threads for DNS lookups. When the primary is stopped, looking up
+      # "postgres" hangs for seconds and would block lookups of the replica.
+      UV_THREADPOOL_SIZE: 64
     ports:
       - "50052:50052"
     depends_on:
@@ -111,6 +117,9 @@ services:
       DATABASE_URL: postgres://enrollment:enrollment@postgres:5432/enrollment
       DATABASE_REPLICA_URL: postgres://enrollment:enrollment@postgres-replica:5432/enrollment
       SERVICE_NAME: enrollment-service
+      # More threads for DNS lookups. When the primary is stopped, looking up
+      # "postgres" hangs for seconds and would block lookups of the replica.
+      UV_THREADPOOL_SIZE: 64
     ports:
       - "50053:50053"
     depends_on:
@@ -129,6 +138,9 @@ services:
       DATABASE_URL: postgres://enrollment:enrollment@postgres:5432/enrollment
       DATABASE_REPLICA_URL: postgres://enrollment:enrollment@postgres-replica:5432/enrollment
       SERVICE_NAME: grades-service
+      # More threads for DNS lookups. When the primary is stopped, looking up
+      # "postgres" hangs for seconds and would block lookups of the replica.
+      UV_THREADPOOL_SIZE: 64
     ports:
       - "50054:50054"
     depends_on:
@@ -149,6 +161,9 @@ services:
       DATABASE_URL: postgres://enrollment:enrollment@postgres:5432/enrollment
       DATABASE_REPLICA_URL: postgres://enrollment:enrollment@postgres-replica:5432/enrollment
       SERVICE_NAME: schedule-service
+      # More threads for DNS lookups. When the primary is stopped, looking up
+      # "postgres" hangs for seconds and would block lookups of the replica.
+      UV_THREADPOOL_SIZE: 64
     ports:
       - "50055:50055"
     depends_on:
@@ -167,6 +182,9 @@ services:
       DATABASE_URL: postgres://enrollment:enrollment@postgres:5432/enrollment
       DATABASE_REPLICA_URL: postgres://enrollment:enrollment@postgres-replica:5432/enrollment
       SERVICE_NAME: analytics-service
+      # More threads for DNS lookups. When the primary is stopped, looking up
+      # "postgres" hangs for seconds and would block lookups of the replica.
+      UV_THREADPOOL_SIZE: 64
     ports:
       - "50056:50056"
     depends_on:
@@ -192,6 +210,9 @@ services:
       ANALYTICS_SERVICE_URL: analytics-service:50056
       DB_PRIMARY_HOST: postgres:5432
       DB_REPLICA_HOST: postgres-replica:5432
+      # More threads for DNS lookups. When the primary is stopped, looking up
+      # "postgres" hangs for seconds and would block lookups of the replica.
+      UV_THREADPOOL_SIZE: 64
 
     ports:
       - "4000:4000"
