@@ -6,6 +6,7 @@ const fs = require("fs");
 const express = require("express");
 const courseRoutes = require("./routes/courseRoutes");
 const authRoutes = require("./routes/authRoutes");
+const enrollmentRoutes = require("./routes/enrollmentRoutes");
 
 const app = express();
 app.use(express.json());
@@ -13,6 +14,7 @@ app.use(express.json());
 // ---------- API (forwarded to service nodes over gRPC) ----------
 app.use("/api/courses", courseRoutes);
 app.use("/api/auth", authRoutes);
+app.use("/api/enrollments", enrollmentRoutes);
 // Coming next: /api/auth, /api/enrollments, /api/grades
 
 app.get("/api/health", (req, res) => res.json({ status: "ok", node: "view-node" }));
