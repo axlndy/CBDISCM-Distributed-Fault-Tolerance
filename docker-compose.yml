@@ -115,21 +115,23 @@ services:
     restart: unless-stopped
 
   # ---------- GRADES NODE ----------
-  # Uncomment when services/grades-service has a Dockerfile
-  # grades-service:
-  #   build:
-  #     context: .
-  #     dockerfile: services/grades-service/Dockerfile
-  #   container_name: grades-service
-  #   environment:
-  #     PORT: 50054
-  #     DATABASE_URL: postgres://enrollment:enrollment@postgres:5432/enrollment
-  #   ports:
-  #     - "50054:50054"
-  #   depends_on:
-  #     postgres:
-  #       condition: service_healthy
-  #   restart: unless-stopped
+  grades-service:
+    build:
+      context: .
+      dockerfile: services/grades-service/Dockerfile
+    container_name: grades-service
+    environment:
+      PORT: 50054
+      DATABASE_URL: postgres://enrollment:enrollment@postgres:5432/enrollment
+      DATABASE_REPLICA_URL: postgres://enrollment:enrollment@postgres-replica:5432/enrollment
+      SERVICE_NAME: grades-service
+    ports:
+      - "50054:50054"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+
 
   # ---------- VIEW NODE (React + Express gateway) ----------
   view-node:
