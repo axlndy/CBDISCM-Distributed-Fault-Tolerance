@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { listCourses } from "../api/courses";
-import { enroll, myEnrollments } from "../api/enrollments";
+import { dropCourse, enroll, myEnrollments } from "../api/enrollments";
 import { useAuth } from "../auth/AuthContext";
 import PageHeader from "../components/PageHeader";
 import SeatsBar from "../components/SeatsBar";
@@ -31,7 +31,7 @@ export default function CoursesPage() {
   const [enrolledIds, setEnrolledIds] = useState(new Set());
   const [enrollError, setEnrollError] = useState(null);
   const [busyId, setBusyId] = useState(null);
-  const [confirmCourse, setConfirmCourse] = useState(null);
+  const [confirmAction, setConfirmAction] = useState(null); // { type: "enroll" | "drop", course }
 
   const loadCourses = useCallback(async () => {
     setLoading(true);
@@ -79,23 +79,30 @@ export default function CoursesPage() {
   }, [loadEnrollments]);
 
   useEffect(() => {
-    if (!confirmCourse) return;
+    if (!confirmAction) return;
     const onKeyDown = (e) => {
-      if (e.key === "Escape" && busyId === null) setConfirmCourse(null);
+      if (e.key === "Escape" && busyId === null) setConfirmAction(null);
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [confirmCourse, busyId]);
+  }, [confirmAction, busyId]);
 
-  async function handleConfirmEnroll() {
-    if (!confirmCourse) return;
-    const course = confirmCourse;
+  async function handleConfirmAction() {
+    if (!confirmAction) return;
+    const { type, course } = confirmAction;
+    const isDrop = type === "drop";
 
     setBusyId(course.id);
     try {
-      await enroll(course.id);
-      setConfirmCourse(null);
-      notify({ type: "success", text: `You're enrolled in ${course.code} ${course.section}.` });
+      if (isDrop) {
+        await dropCourse(course.id);
+        setConfirmAction(null);
+        notify({ type: "success", text: `Dropped ${course.code} ${course.section}.` });
+      } else {
+        await enroll(course.id);
+        setConfirmAction(null);
+        notify({ type: "success", text: `You're enrolled in ${course.code} ${course.section}.` });
+      }
       await Promise.all([loadCourses(), loadEnrollments()]);
     } catch (err) {
       let errorMessage;
@@ -103,20 +110,19 @@ export default function CoursesPage() {
       if (err.serviceDown || err.status === 503) {
         errorMessage = err.message || "Enrollment service is currently unavailable. Please try again later.";
       } else if (err.status === 400) {
-        errorMessage = err.message || "Invalid enrollment request.";
+        errorMessage = err.message || (isDrop ? "Unable to drop this course." : "Invalid enrollment request.");
       } else if (err.status === 409) {
         errorMessage = err.message || "You are already enrolled in this course.";
       } else if (err.status === 404) {
-        errorMessage = "The selected course could not be found.";
+        errorMessage = err.message || "The selected course could not be found.";
       } else {
-        errorMessage = "We couldn't complete your enrollment. Please try again.";
+        errorMessage = isDrop
+          ? "We couldn't drop this course. Please try again."
+          : "We couldn't complete your enrollment. Please try again.";
       }
 
-      setConfirmCourse(null);
-      notify({
-        type: "error",
-        text: errorMessage,
-      });
+      setConfirmAction(null);
+      notify({ type: "error", text: errorMessage });
     } finally {
       setBusyId(null);
     }
@@ -124,7 +130,9 @@ export default function CoursesPage() {
 
   const term = courses[0]?.term;
   const enrolledUnits = courses.filter((c) => enrolledIds.has(c.id)).reduce((sum, c) => sum + c.units, 0);
-  const confirmSchedule = formatCourseSchedule(confirmCourse);
+  const activeCourse = confirmAction?.course || null;
+  const isDropModal = confirmAction?.type === "drop";
+  const confirmSchedule = formatCourseSchedule(activeCourse);
 
   return (
     <>
@@ -198,13 +206,28 @@ export default function CoursesPage() {
                     </td>
                     <td>
                       {enrolled ? (
-                        <span className="tag tag-enrolled">Enrolled</span>
+                        <div className="enrolled-actions">
+                          <span className="tag tag-enrolled">Enrolled</span>
+                          {isStudent && !enrollError && (
+                            <button
+                              className="btn btn-small btn-danger"
+                              onClick={() => setConfirmAction({ type: "drop", course: c })}
+                              disabled={busyId !== null}
+                            >
+                              {busyId === c.id ? "Dropping…" : "Drop"}
+                            </button>
+                          )}
+                        </div>
                       ) : !c.is_open ? (
                         <span className="tag tag-closed">Closed</span>
                       ) : full ? (
                         <span className="tag tag-full">Full</span>
                       ) : isStudent && !enrollError ? (
-                        <button className="btn btn-small" onClick={() => setConfirmCourse(c)} disabled={busyId !== null}>
+                        <button
+                          className="btn btn-small"
+                          onClick={() => setConfirmAction({ type: "enroll", course: c })}
+                          disabled={busyId !== null}
+                        >
                           {busyId === c.id ? "Enrolling…" : "Enroll"}
                         </button>
                       ) : (
@@ -234,51 +257,63 @@ export default function CoursesPage() {
         </div>
       )}
 
-      {confirmCourse && (
+      {activeCourse && (
         <div
           className="modal-backdrop"
           onClick={() => {
-            if (busyId === null) setConfirmCourse(null);
+            if (busyId === null) setConfirmAction(null);
           }}
         >
           <div
-            className="modal-card"
+            className={`modal-card ${isDropModal ? "modal-danger" : ""}`}
             role="dialog"
             aria-modal="true"
-            aria-labelledby="confirm-enroll-title"
+            aria-labelledby="confirm-action-title"
             onClick={(e) => e.stopPropagation()}
           >
-            <h3 id="confirm-enroll-title">Confirm enrollment</h3>
-            <p>Are you sure you want to enroll in this section?</p>
+            <h3 id="confirm-action-title">
+              {isDropModal ? "Drop course" : "Confirm enrollment"}
+            </h3>
+            <p>
+              {isDropModal
+                ? "Are you sure you want to drop this section? Your seat will be released immediately."
+                : "Are you sure you want to enroll in this section?"}
+            </p>
             <div className="modal-meta">
               <div className="mono">
                 <strong>
-                  {confirmCourse.code} {confirmCourse.section}
+                  {activeCourse.code} {activeCourse.section}
                 </strong>
               </div>
-              <div>{confirmCourse.title}</div>
+              <div>{activeCourse.title}</div>
               <div className="muted">
-                {confirmCourse.units} {confirmCourse.units === 1 ? "unit" : "units"}
+                {activeCourse.units} {activeCourse.units === 1 ? "unit" : "units"}
                 {confirmSchedule ? ` · ${confirmSchedule}` : ""}
-                {confirmCourse.faculty_name ? ` · ${confirmCourse.faculty_name}` : ""}
+                {activeCourse.faculty_name ? ` · ${activeCourse.faculty_name}` : ""}
               </div>
             </div>
             <div className="modal-actions">
               <button
                 type="button"
                 className="btn"
-                onClick={() => setConfirmCourse(null)}
+                onClick={() => setConfirmAction(null)}
                 disabled={busyId !== null}
               >
                 Cancel
               </button>
               <button
                 type="button"
-                className="btn btn-primary"
-                onClick={handleConfirmEnroll}
+                className={`btn ${isDropModal ? "btn-danger-solid" : "btn-primary"}`}
+                onClick={handleConfirmAction}
                 disabled={busyId !== null}
               >
-                {busyId === confirmCourse.id ? "Enrolling…" : "Confirm enrollment"}
+                {busyId === activeCourse.id
+                  ? isDropModal
+                    ? "Dropping…"
+                    : "Enrolling…"
+                  : isDropModal
+                  ? "Confirm drop"
+                  : "Confirm enrollment"}
               </button>
             </div>
           </div>

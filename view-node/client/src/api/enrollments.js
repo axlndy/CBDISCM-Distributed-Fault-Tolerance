@@ -12,3 +12,6 @@ export const myEnrollments = () => (MOCK ? mock.myEnrollments() : api("GET", "/e
 
 export const enroll = (course_id) =>
   MOCK ? mock.enroll(course_id) : api("POST", "/enrollments", { course_id });
+
+export const dropCourse = (courseId) =>
+  MOCK ? Promise.resolve({ ok: true, course_id: courseId }) : api("DELETE", `/enrollments/${courseId}`);

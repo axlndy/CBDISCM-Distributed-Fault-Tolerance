@@ -172,7 +172,101 @@ async function findMyEnrollments(studentId) {
   return rows;
 }
 
+// Drop a student from a current-term course.
+// Locks both student and course rows and decrements enrolled_count atomically.
+async function dropStudent(studentId, courseId) {
+  const client = await pool.connect();
+
+  try {
+    await client.query("BEGIN");
+
+    // 1. Lock the student row.
+    const studentResult = await client.query(
+      `SELECT id_number
+       FROM users
+       WHERE id_number = $1 AND role = 'student'
+       FOR UPDATE`,
+      [studentId]
+    );
+
+    if (studentResult.rowCount === 0) {
+      throw enrollmentError("INVALID_STUDENT", "Student account not found.");
+    }
+
+    // 2. Lock the current-term course row.
+    const courseResult = await client.query(
+      `SELECT c.id, c.code, c.section, c.enrolled_count
+       FROM courses c
+       JOIN terms t ON t.id = c.term_id
+       WHERE c.id = $1 AND t.is_current = TRUE
+       FOR UPDATE OF c`,
+      [courseId]
+    );
+
+    if (courseResult.rowCount === 0) {
+      throw enrollmentError(
+        "COURSE_NOT_FOUND",
+        "Course not found in the current term."
+      );
+    }
+
+    const course = courseResult.rows[0];
+
+    // 3. Block dropping if a final grade has already been posted.
+    const gradeCheck = await client.query(
+      `SELECT id
+       FROM grades
+       WHERE student_id = $1 AND course_id = $2`,
+      [studentId, courseId]
+    );
+
+    if (gradeCheck.rowCount > 0) {
+      throw enrollmentError(
+        "ALREADY_GRADED",
+        `Cannot drop ${course.code} ${course.section} because a grade has already been posted.`
+      );
+    }
+
+    // 4. Delete the enrollment record.
+    const deleted = await client.query(
+      `DELETE FROM enrollments
+       WHERE student_id = $1 AND course_id = $2
+       RETURNING student_id, course_id`,
+      [studentId, courseId]
+    );
+
+    if (deleted.rowCount === 0) {
+      throw enrollmentError(
+        "NOT_ENROLLED",
+        `You are not enrolled in ${course.code} ${course.section}.`
+      );
+    }
+
+    // 5. Free up the seat safely.
+    await client.query(
+      `UPDATE courses
+       SET enrolled_count = GREATEST(enrolled_count - 1, 0)
+       WHERE id = $1`,
+      [courseId]
+    );
+
+    await client.query("COMMIT");
+
+    return {
+      ok: true,
+      student_id: deleted.rows[0].student_id.trim(),
+      course_id: deleted.rows[0].course_id,
+    };
+  } catch (err) {
+    await client.query("ROLLBACK");
+    throw err;
+  } finally {
+    client.release();
+  }
+}
+
 module.exports = {
   enrollStudent,
+  dropStudent,
   findMyEnrollments,
 };

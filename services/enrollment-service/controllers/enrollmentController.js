@@ -10,14 +10,16 @@ function mapError(err) {
   switch (err.code) {
     case "INVALID_STUDENT":
     case "COURSE_NOT_FOUND":
+    case "NOT_ENROLLED":
       return {
         code: grpc.status.NOT_FOUND,
         message: err.message,
       };
-
+    
     case "COURSE_CLOSED":
     case "COURSE_FULL":
     case "SCHEDULE_CONFLICT":
+    case "ALREADY_GRADED":
       return {
         code: grpc.status.FAILED_PRECONDITION,
         message: err.message,
@@ -154,7 +156,34 @@ async function ListMyEnrollments(call, callback) {
   }
 }
 
+async function Drop(call, callback) {
+  try {
+    const { student_id, course_id } = call.request;
+
+    if (!/^\d{8}$/.test(student_id || "")) {
+      return callback({
+        code: grpc.status.INVALID_ARGUMENT,
+        message: "A valid 8-digit student ID is required.",
+      });
+    }
+
+    if (!Number.isInteger(course_id) || course_id <= 0) {
+      return callback({
+        code: grpc.status.INVALID_ARGUMENT,
+        message: "A valid course ID is required.",
+      });
+    }
+
+    const result = await Enrollment.dropStudent(student_id, course_id);
+    return callback(null, result);
+  } catch (err) {
+    console.error("[enrollment-service] Drop failed:", err.message);
+    return callback(mapError(err));
+  }
+}
+
 module.exports = {
   Enroll,
+  Drop,
   ListMyEnrollments,
 };
