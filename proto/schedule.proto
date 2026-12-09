@@ -1,0 +1,33 @@
+syntax = "proto3";
+
+package schedule;
+
+// The Schedule node: shows a user's weekly class schedule for the current term.
+// Works for both students (classes they're enrolled in) and faculty (classes they teach).
+service ScheduleService {
+  rpc GetMySchedule (ScheduleRequest) returns (ScheduleResponse);
+}
+
+message ScheduleRequest {
+  string id_number = 1;   // 8-digit ID of the logged-in user (from the login token)
+  string role = 2;        // "student" or "faculty"
+}
+
+// One class meeting, e.g. CBDISCM S11 on Monday 09:15-10:45
+message Meeting {
+  int32 course_id = 1;
+  string code = 2;          // "CBDISCM"
+  string title = 3;         // "Distributed Computing"
+  string section = 4;       // "S11"
+  string modality = 5;      // "Full Online" | "Full F2F" | "Hybrid"
+  string day = 6;           // "Mon" ... "Sat"
+  string start_time = 7;    // "09:15"
+  string end_time = 8;      // "10:45"
+  string room = 9;          // "GK 304", or "" for online meetings
+  string faculty_name = 10; // "Maria Santos"
+}
+
+message ScheduleResponse {
+  string term = 1;                // "AY 2026-2027, Term 1"
+  repeated Meeting meetings = 2;  // all meetings this week, sorted by day and time
+}

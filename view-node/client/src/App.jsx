@@ -4,6 +4,7 @@ import Layout from "./components/Layout";
 import CoursesPage from "./pages/CoursesPage";
 import LoginPage from "./pages/LoginPage";
 import MyGradesPage from "./pages/MyGradesPage";
+import SchedulePage from "./pages/SchedulePage";
 import UploadGradesPage from "./pages/UploadGradesPage";
 
 // Only /login can be opened without logging in.
@@ -20,6 +21,7 @@ export default function App() {
         }
       >
         <Route path="/courses" element={<CoursesPage />} />
+        <Route path="/schedule" element={<SchedulePage />} />
         <Route
           path="/grades"
           element={

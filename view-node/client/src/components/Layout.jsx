@@ -21,6 +21,7 @@ export default function Layout() {
         </NavLink>
         <nav>
           <NavLink to="/courses">Courses</NavLink>
+          <NavLink to="/schedule">My schedule</NavLink>
           {user.role === "student" && <NavLink to="/grades">My grades</NavLink>}
           {user.role === "faculty" && <NavLink to="/upload-grades">Upload grades</NavLink>}
         </nav>

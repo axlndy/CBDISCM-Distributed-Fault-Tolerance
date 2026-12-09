@@ -41,6 +41,16 @@ const grades = [
   { student_id: "12012345", code: "CCDSTRU", title: "Data Structures", units: 3, term: "AY 2025-2026, Term 3", grade: 3.0 },
 ];
 
+// Class meetings per current-term course (same as course_schedules in db/init.sql)
+const courseMeetings = {
+  1: [{ day: "Mon", start_time: "09:15", end_time: "10:45", room: "GK 304" }, { day: "Wed", start_time: "09:15", end_time: "10:45", room: "" }],
+  2: [{ day: "Tue", start_time: "11:00", end_time: "12:30", room: "GK 210" }, { day: "Thu", start_time: "11:00", end_time: "12:30", room: "GK 210" }],
+  3: [{ day: "Mon", start_time: "12:45", end_time: "14:15", room: "" }, { day: "Wed", start_time: "12:45", end_time: "14:15", room: "" }],
+  4: [{ day: "Tue", start_time: "14:30", end_time: "16:00", room: "GK 306" }, { day: "Thu", start_time: "14:30", end_time: "16:00", room: "GK 306" }],
+  5: [{ day: "Mon", start_time: "16:15", end_time: "17:45", room: "AG 1203" }, { day: "Wed", start_time: "16:15", end_time: "17:45", room: "" }],
+};
+const DAY_ORDER = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+
 // course_id -> { student_id -> grade }
 const uploaded = {};
 
@@ -135,6 +145,29 @@ export const mock = {
         suffix: s.suffix,
         grade: saved[s.id_number] ?? null,
       }));
+  },
+
+  async mySchedule() {
+    await wait();
+    const user = requireUser();
+    const myCourses =
+      user.role === "student"
+        ? courses.filter((c) => enrollments.some((e) => e.student_id === user.id_number && e.course_id === c.id))
+        : courses.filter((c) => c.faculty_id === user.id_number);
+    const meetings = myCourses
+      .flatMap((c) =>
+        (courseMeetings[c.id] || []).map((m) => ({
+          course_id: c.id,
+          code: c.code,
+          title: c.title,
+          section: c.section,
+          modality: c.modality,
+          faculty_name: c.faculty_name,
+          ...m,
+        }))
+      )
+      .sort((a, b) => DAY_ORDER.indexOf(a.day) - DAY_ORDER.indexOf(b.day) || a.start_time.localeCompare(b.start_time));
+    return { term: CURRENT_TERM, meetings };
   },
 
   async uploadGrades(course_id, entries) {

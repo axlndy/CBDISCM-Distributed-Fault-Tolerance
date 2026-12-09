@@ -1,0 +1,17 @@
+{
+  "name": "schedule-service",
+  "version": "1.0.0",
+  "description": "Schedule node: lists available schedules over gRPC",
+  "main": "index.js",
+  "private": true,
+  "scripts": {
+    "start": "node index.js",
+    "dev": "node --watch index.js"
+  },
+  "dependencies": {
+    "@grpc/grpc-js": "^1.12.0",
+    "@grpc/proto-loader": "^0.7.13",
+    "dotenv": "^16.4.5",
+    "pg": "^8.13.0"
+  }
+}

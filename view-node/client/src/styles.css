@@ -150,3 +150,34 @@ td.num, th.num { text-align: right; }
 .login-card h1 { margin-bottom: 6px; }
 .login-card > p { color: var(--muted); font-size: 14px; margin-bottom: 20px; }
 .login-card .btn-primary { width: 100%; margin-top: 4px; }
+
+/* ---------- Weekly schedule grid ---------- */
+.week { display: grid; grid-template-columns: 56px repeat(6, 1fr); background: white; border-radius: 8px; overflow: hidden; }
+.week-times { padding-top: 40px; }
+.week-time { height: var(--px-per-hour); font-size: 12px; color: var(--muted); text-align: right; padding-right: 8px; transform: translateY(-7px); }
+.week-day { border-left: 1px solid var(--line); }
+.week-day-name { height: 40px; display: flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 600; background: var(--green-light); }
+.week-day-body {
+  position: relative;
+  height: calc(var(--hours) * var(--px-per-hour));
+  /* one faint line per hour */
+  background-image: linear-gradient(var(--line) 1px, transparent 1px);
+  background-size: 100% var(--px-per-hour);
+}
+.week-class {
+  position: absolute;
+  left: 4px;
+  right: 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px 8px;
+  border-radius: 6px;
+  background: var(--green);
+  color: white;
+  font-size: 12px;
+  overflow: hidden;
+}
+.week-class strong { font-size: 13px; }
+.week-class.online { background: var(--green-light); color: var(--green-dark); border: 1px solid var(--green); }
+.cell-line { line-height: 22px; white-space: nowrap; }
