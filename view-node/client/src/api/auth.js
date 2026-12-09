@@ -5,7 +5,7 @@
 // GET  /api/auth/me       (token in header)  -> user
 // POST /api/auth/logout   (token in header)  -> { ok: true }
 //
-// user = { id_number: "12012345", first_name, middle_name | null, last_name, suffix | null,
+// user = { id_number: "12412345", first_name, middle_name | null, last_name, suffix | null,
 //          role: "student" | "faculty" }
 import { api, MOCK } from "./client";
 import { mock } from "./mock";

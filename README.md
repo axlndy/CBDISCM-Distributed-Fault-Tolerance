@@ -113,7 +113,7 @@ The first run takes a few minutes (it downloads, builds, and initializes primary
 
 ### 4. Open the app
 
-Go to **http://localhost:4000** and log in with a sample account (e.g., student `12012345` or faculty `10000001`, password `password`).
+Go to **http://localhost:4000** and log in with a sample account (e.g., student `12412345` or faculty `20050117`, password `password`).
 
 ### 5. When you're done
 
@@ -231,7 +231,7 @@ npm install
 npm run dev:mock
 ```
 
-Open **http://localhost:5173** and log in with `12012345` (student) or `10000001` (faculty), password `password`. Mock data resets on refresh.
+Open **http://localhost:5173** and log in with `12412345` (student) or `20050117` (faculty), password `password`. Mock data resets on refresh.
 
 Normal mode (`npm run dev`, or Docker) calls the real gRPC nodes.
 
@@ -322,17 +322,25 @@ All machines must be on the same network (or connected via Tailscale), and the g
 
 ## Sample accounts (password: `password`)
 
-Placeholder hashes in `db/init.sql` are automatically replaced with real `bcrypt` hashes for `password` when `auth-service` starts.
+The sample data (`db/seed.sql`) has **10 faculty, 50 students and 20 current sections** (10 GE/LCC/PE using days, times and rooms from the T1 AY 26-27 LCSG course offerings, plus 10 CCS). Names are made up. Passwords are set to `password` by the Auth node on first start.
 
-| ID number | Name | Role |
-|---|---|---|
-| 10000001 | Maria Cruz Santos | faculty |
-| 10000002 | Jose Lim Reyes | faculty |
-| 12012345 | Juan Santos Dela Cruz | student |
-| 12054321 | Ana Villanueva | student |
-| 12100001 | Carlos Garcia Mendoza Jr. | student |
+**ID formats** (checked by the database):
+- Students: `123xxxxx` to `126xxxxx` (first 3 digits = batch)
+- Faculty: `20YYxxxx` (first 4 digits = the year they started)
 
-Current term: **AY 2026-2027, Term 1**. Juan and Carlos are enrolled in CBDISCM S11; Juan and Ana have grades from two past terms.
+**Demo accounts:**
+
+| ID number | Name | Role | Good for showing |
+|---|---|---|---|
+| `12412345` | Juan Dela Cruz | student | Enrolled in CBDISCM, GEETHIC, GERIZAL; has grades from two past terms |
+| `12354321` | Ana Villanueva | student | Another student with past grades |
+| `12510001` | Carlos Mendoza Jr. | student | Name with a suffix |
+| `20050117` | Maria Santos | faculty | Teaches CBDISCM and STSWENG (closed) |
+| `20080342` | Jose Reyes | faculty | Teaches CSOPESY (online) and CSADPRG (full) |
+
+**Demo sections:** `CSADPRG S13` is **full** (12/12) and `STSWENG S11` is **closed**. `CBDISCM` and `CCPROG3` are **Hybrid** (Thursday online).
+
+**To change the sample data:** edit `db/tools/generate_seed.py`, run `python db/tools/generate_seed.py`, then `docker compose down -v` and `docker compose up -d --build`.
 
 ## Database
 

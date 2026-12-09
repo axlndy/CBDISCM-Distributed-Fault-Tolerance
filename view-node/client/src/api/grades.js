@@ -8,8 +8,8 @@
 // Faculty (current term only):
 // GET  /api/grades/courses                -> sections this faculty teaches (same shape as /api/courses)
 // GET  /api/grades/roster/:courseId
-//   -> [{ student_id: "12012345", first_name, middle_name, last_name, suffix, grade | null }]
-// POST /api/grades  body { course_id, grades: [{ student_id: "12012345", grade: 3.5 }] }
+//   -> [{ student_id: "12412345", first_name, middle_name, last_name, suffix, grade | null }]
+// POST /api/grades  body { course_id, grades: [{ student_id: "12412345", grade: 3.5 }] }
 //   -> { saved: <number> }
 import { api, MOCK } from "./client";
 import { mock } from "./mock";

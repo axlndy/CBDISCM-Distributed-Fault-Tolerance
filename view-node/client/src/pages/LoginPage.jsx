@@ -63,7 +63,7 @@ export default function LoginPage() {
                 autoComplete="current-password"
                 required
               />
-              {MOCK && <span className="hint">Mock mode: 12012345 (student) or 10000001 (faculty), password "password".</span>}
+              {MOCK && <span className="hint">Mock mode: 12412345 (student) or 20050117 (faculty), password "password".</span>}
             </div>
             <button className="btn btn-primary" disabled={busy}>
               {busy ? "Logging in…" : "Log in"}

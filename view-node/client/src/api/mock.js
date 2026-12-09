@@ -3,42 +3,42 @@
 // Matches the sample data in db/init.sql. Everything resets when the page is refreshed.
 //
 // Test accounts (mock only, password "password"):
-//   student  12012345 (Juan Dela Cruz)
-//   faculty  10000001 (Maria Santos)
+//   student  12412345 (Juan Dela Cruz)
+//   faculty  20050117 (Maria Santos)
 
 const wait = (ms = 250) => new Promise((r) => setTimeout(r, ms));
 
 const CURRENT_TERM = "AY 2026-2027, Term 1";
 
 const users = [
-  { id_number: "10000001", first_name: "Maria", middle_name: "Cruz", last_name: "Santos", suffix: null, role: "faculty" },
-  { id_number: "10000002", first_name: "Jose", middle_name: "Lim", last_name: "Reyes", suffix: null, role: "faculty" },
-  { id_number: "12012345", first_name: "Juan", middle_name: "Santos", last_name: "Dela Cruz", suffix: null, role: "student" },
-  { id_number: "12054321", first_name: "Ana", middle_name: null, last_name: "Villanueva", suffix: null, role: "student" },
-  { id_number: "12100001", first_name: "Carlos", middle_name: "Garcia", last_name: "Mendoza", suffix: "Jr.", role: "student" },
+  { id_number: "20050117", first_name: "Maria", middle_name: "Cruz", last_name: "Santos", suffix: null, role: "faculty" },
+  { id_number: "20080342", first_name: "Jose", middle_name: "Lim", last_name: "Reyes", suffix: null, role: "faculty" },
+  { id_number: "12412345", first_name: "Juan", middle_name: "Santos", last_name: "Dela Cruz", suffix: null, role: "student" },
+  { id_number: "12354321", first_name: "Ana", middle_name: null, last_name: "Villanueva", suffix: null, role: "student" },
+  { id_number: "12510001", first_name: "Carlos", middle_name: "Garcia", last_name: "Mendoza", suffix: "Jr.", role: "student" },
 ];
 
 // Current-term sections (what the Course node returns)
 const courses = [
-  { id: 1, code: "CBDISCM", title: "Distributed Computing", section: "S11", units: 3, modality: "Hybrid", capacity: 40, enrolled_count: 12, is_open: true, faculty_id: "10000001", faculty_name: "Maria Santos", schedule: "MW 09:15-10:45", term: CURRENT_TERM },
-  { id: 2, code: "STDISCM", title: "Parallel Computing", section: "S12", units: 3, modality: "Full F2F", capacity: 35, enrolled_count: 35, is_open: true, faculty_id: "10000001", faculty_name: "Maria Santos", schedule: "TH 11:00-12:30", term: CURRENT_TERM },
-  { id: 3, code: "CSOPESY", title: "Operating Systems", section: "S11", units: 3, modality: "Full Online", capacity: 40, enrolled_count: 37, is_open: true, faculty_id: "10000002", faculty_name: "Jose Reyes", schedule: "MW 12:45-14:15", term: CURRENT_TERM },
-  { id: 4, code: "CSADPRG", title: "Advanced Programming", section: "S13", units: 3, modality: "Full F2F", capacity: 30, enrolled_count: 5, is_open: true, faculty_id: "10000002", faculty_name: "Jose Reyes", schedule: "TH 14:30-16:00", term: CURRENT_TERM },
-  { id: 5, code: "CCPROG3", title: "Object-Oriented Programming", section: "S15", units: 3, modality: "Hybrid", capacity: 40, enrolled_count: 18, is_open: false, faculty_id: "10000001", faculty_name: "Maria Santos", schedule: "MW 16:15-17:45", term: CURRENT_TERM },
+  { id: 1, code: "CBDISCM", title: "Distributed Computing", section: "S11", units: 3, modality: "Hybrid", capacity: 40, enrolled_count: 12, is_open: true, faculty_id: "20050117", faculty_name: "Maria Santos", schedule: "MW 09:15-10:45", term: CURRENT_TERM },
+  { id: 2, code: "STDISCM", title: "Parallel Computing", section: "S12", units: 3, modality: "Full F2F", capacity: 35, enrolled_count: 35, is_open: true, faculty_id: "20050117", faculty_name: "Maria Santos", schedule: "TH 11:00-12:30", term: CURRENT_TERM },
+  { id: 3, code: "CSOPESY", title: "Operating Systems", section: "S11", units: 3, modality: "Full Online", capacity: 40, enrolled_count: 37, is_open: true, faculty_id: "20080342", faculty_name: "Jose Reyes", schedule: "MW 12:45-14:15", term: CURRENT_TERM },
+  { id: 4, code: "CSADPRG", title: "Advanced Programming", section: "S13", units: 3, modality: "Full F2F", capacity: 30, enrolled_count: 5, is_open: true, faculty_id: "20080342", faculty_name: "Jose Reyes", schedule: "TH 14:30-16:00", term: CURRENT_TERM },
+  { id: 5, code: "CCPROG3", title: "Object-Oriented Programming", section: "S15", units: 3, modality: "Hybrid", capacity: 40, enrolled_count: 18, is_open: false, faculty_id: "20050117", faculty_name: "Maria Santos", schedule: "MW 16:15-17:45", term: CURRENT_TERM },
 ];
 
 const enrollments = [
-  { student_id: "12012345", course_id: 1 },
-  { student_id: "12100001", course_id: 1 },
+  { student_id: "12412345", course_id: 1 },
+  { student_id: "12510001", course_id: 1 },
 ];
 
 const grades = [
-  { student_id: "12012345", code: "CCPROG2", title: "Programming with Structured Data Types", units: 3, term: "AY 2025-2026, Term 2", grade: 3.0 },
-  { student_id: "12012345", code: "CSARCH1", title: "Computer Architecture 1", units: 3, term: "AY 2025-2026, Term 2", grade: 2.5 },
-  { student_id: "12012345", code: "MTH101A", title: "Discrete Mathematics", units: 3, term: "AY 2025-2026, Term 2", grade: 0.0 },
-  { student_id: "12012345", code: "CCPROG3", title: "Object-Oriented Programming", units: 3, term: "AY 2025-2026, Term 3", grade: 3.5 },
-  { student_id: "12012345", code: "CSALGCM", title: "Algorithms and Complexity", units: 3, term: "AY 2025-2026, Term 3", grade: 4.0 },
-  { student_id: "12012345", code: "CCDSTRU", title: "Data Structures", units: 3, term: "AY 2025-2026, Term 3", grade: 3.0 },
+  { student_id: "12412345", code: "CCPROG2", title: "Programming with Structured Data Types", units: 3, term: "AY 2025-2026, Term 2", grade: 3.0 },
+  { student_id: "12412345", code: "CSARCH1", title: "Computer Architecture 1", units: 3, term: "AY 2025-2026, Term 2", grade: 2.5 },
+  { student_id: "12412345", code: "MTH101A", title: "Discrete Mathematics", units: 3, term: "AY 2025-2026, Term 2", grade: 0.0 },
+  { student_id: "12412345", code: "CCPROG3", title: "Object-Oriented Programming", units: 3, term: "AY 2025-2026, Term 3", grade: 3.5 },
+  { student_id: "12412345", code: "CSALGCM", title: "Algorithms and Complexity", units: 3, term: "AY 2025-2026, Term 3", grade: 4.0 },
+  { student_id: "12412345", code: "CCDSTRU", title: "Data Structures", units: 3, term: "AY 2025-2026, Term 3", grade: 3.0 },
 ];
 
 // Class meetings per current-term course (same as course_schedules in db/init.sql)
