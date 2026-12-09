@@ -30,6 +30,15 @@ message Course {
   string schedule = 10;    // e.g. "MW 09:15-10:45"
   string modality = 11;    // "Full Online" | "Full F2F" | "Hybrid"
   string term = 12;        // e.g. "AY 2026-2027, Term 1"
+  repeated CourseMeeting meetings = 13;  // each meeting, for the Schedule and Room columns
+}
+
+// One class meeting of a section, e.g. Monday 09:15-10:45 in GK 304
+message CourseMeeting {
+  string day = 1;          // "Mon" ... "Sat"
+  string start_time = 2;   // "09:15"
+  string end_time = 3;     // "10:45"
+  string room = 4;         // "GK 304", or "" for online meetings
 }
 
 message ListCoursesResponse {

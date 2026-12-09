@@ -5,6 +5,7 @@ import { useAuth } from "../auth/AuthContext";
 import PageHeader from "../components/PageHeader";
 import SeatsBar from "../components/SeatsBar";
 import ServiceDown from "../components/ServiceDown";
+import { ScheduleCells } from "../utils/schedule";
 
 export default function CoursesPage() {
   const { user } = useAuth();
@@ -124,6 +125,7 @@ export default function CoursesPage() {
                 <th className="num">Units</th>
                 <th>Modality</th>
                 <th>Schedule</th>
+                <th>Room</th>
                 <th>Faculty</th>
                 <th>Seats taken</th>
                 <th>{isStudent ? "" : "Status"}</th>
@@ -142,7 +144,7 @@ export default function CoursesPage() {
                     <td className="mono">{c.section}</td>
                     <td className="num">{c.units}</td>
                     <td>{c.modality}</td>
-                    <td>{c.schedule}</td>
+                    <ScheduleCells meetings={c.meetings} modality={c.modality} />
                     <td>{c.faculty_name}</td>
                     <td>
                       <SeatsBar taken={c.enrolled_count} capacity={c.capacity} />
@@ -167,7 +169,7 @@ export default function CoursesPage() {
               })}
               {courses.length === 0 && (
                 <tr>
-                  <td colSpan="8" className="muted">
+                  <td colSpan="9" className="muted">
                     No sections match.
                   </td>
                 </tr>

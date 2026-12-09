@@ -7,39 +7,31 @@ import { mySchedule } from "../api/schedule";
 import { useAuth } from "../auth/AuthContext";
 import PageHeader from "../components/PageHeader";
 import ServiceDown from "../components/ServiceDown";
+import { ScheduleCells, roomLabel } from "../utils/schedule";
 
 const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const PX_PER_HOUR = 56; // height of one hour in the grid
-const DAY_LETTER = { Mon: "M", Tue: "T", Wed: "W", Thu: "H", Fri: "F", Sat: "S" }; // DLSU style: H = Thursday
-
-// Room to show: the room, or "Online" for online meetings, or "TBA" for F2F without a room yet
-const roomLabel = (m) => m.room || (m.modality === "Full F2F" ? "TBA" : "Online");
-
-// Turns a list of meetings into one row per class, for the table.
-// Each meeting becomes one line: { day: "T", time: "14:30-16:00", room: "GK 306" }
-// sameRoom = true when every meeting of the class is in the same room (or all online),
-// so the Room column can show it once instead of repeating it.
-function groupByClass(meetings) {
-  const classes = [];
-  for (const m of meetings) {
-    let cls = classes.find((c) => c.course_id === m.course_id);
-    if (!cls) {
-      cls = { ...m, lines: [] };
-      classes.push(cls);
-    }
-    cls.lines.push({ day: DAY_LETTER[m.day], time: `${m.start_time}-${m.end_time}`, room: roomLabel(m) });
-  }
-  for (const cls of classes) {
-    cls.sameRoom = cls.lines.every((l) => l.room === cls.lines[0].room);
-  }
-  return classes.sort((a, b) => a.code.localeCompare(b.code));
-}
 
 // "09:15" -> 555 (minutes since midnight)
 const toMinutes = (time) => {
   const [h, m] = time.split(":").map(Number);
   return h * 60 + m;
 };
+
+// Groups the meetings into one row per class, for the table.
+// Each class keeps its own meetings; ScheduleCells turns them into the Schedule and Room columns.
+function groupByClass(meetings) {
+  const classes = [];
+  for (const m of meetings) {
+    let cls = classes.find((c) => c.course_id === m.course_id);
+    if (!cls) {
+      cls = { ...m, meetings: [] };
+      classes.push(cls);
+    }
+    cls.meetings.push(m);
+  }
+  return classes.sort((a, b) => a.code.localeCompare(b.code));
+}
 
 export default function SchedulePage() {
   const { user } = useAuth();
@@ -119,7 +111,7 @@ export default function SchedulePage() {
                           <span>
                             {m.start_time}-{m.end_time}
                           </span>
-                          <span>{roomLabel(m)}</span>
+                          <span>{roomLabel(m.room, m.modality)}</span>
                         </div>
                       );
                     })}
@@ -152,24 +144,7 @@ export default function SchedulePage() {
                     </td>
                     <td className="mono">{c.section}</td>
                     <td>{c.modality}</td>
-                    <td>
-                      {c.lines.map((l) => (
-                        <div key={l.day + l.time} className="cell-line">
-                          {l.day} {l.time}
-                        </div>
-                      ))}
-                    </td>
-                    <td>
-                      {c.sameRoom ? (
-                        <div className={`cell-line ${c.lines[0].room === "Online" ? "muted" : ""}`}>{c.lines[0].room}</div>
-                      ) : (
-                        c.lines.map((l) => (
-                          <div key={l.day + l.time} className={`cell-line ${l.room === "Online" ? "muted" : ""}`}>
-                            {l.room}
-                          </div>
-                        ))
-                      )}
-                    </td>
+                    <ScheduleCells meetings={c.meetings} modality={c.modality} />
                     {isStudent && <td>{c.faculty_name}</td>}
                   </tr>
                 ))}

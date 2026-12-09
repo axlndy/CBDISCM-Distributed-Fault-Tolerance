@@ -94,7 +94,9 @@ export const mock = {
 
   async listCourses({ openOnly }) {
     await wait();
-    return courses.filter((c) => !openOnly || (c.is_open && c.enrolled_count < c.capacity));
+    return courses
+      .filter((c) => !openOnly || (c.is_open && c.enrolled_count < c.capacity))
+      .map((c) => ({ ...c, meetings: courseMeetings[c.id] || [] }));
   },
 
   async myEnrollments() {

@@ -26,10 +26,25 @@ const FACULTY_NAME = `concat_ws(' ', u.first_name, u.last_name, u.suffix)`;
 // Term label, e.g. "AY 2026-2027, Term 1"
 const TERM_LABEL = `'AY ' || t.start_year || '-' || (t.start_year + 1) || ', Term ' || t.term_number`;
 
+// Each meeting of the course as a list, sorted Mon -> Sat:
+//   [{ day: "Mon", start_time: "09:15", end_time: "10:45", room: "GK 304" }, ...]
+// json_agg builds the list in SQL; pg turns it into a JavaScript array.
+const MEETINGS = `
+  SELECT COALESCE(json_agg(json_build_object(
+           'day', s.day::text,
+           'start_time', to_char(s.start_time, 'HH24:MI'),
+           'end_time', to_char(s.end_time, 'HH24:MI'),
+           'room', COALESCE(s.room, '')
+         ) ORDER BY s.day, s.start_time), '[]'::json)
+  FROM course_schedules s
+  WHERE s.course_id = c.id
+`;
+
 const BASE_QUERY = `
   SELECT c.id, c.code, c.title, c.section, c.units, c.capacity,
          c.enrolled_count, c.is_open, c.modality::text AS modality,
          COALESCE((${SCHEDULE_TEXT}), 'TBA') AS schedule,
+         (${MEETINGS}) AS meetings,
          COALESCE(${FACULTY_NAME}, 'TBA') AS faculty_name,
          ${TERM_LABEL} AS term
   FROM courses c
