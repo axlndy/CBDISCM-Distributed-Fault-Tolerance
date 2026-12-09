@@ -66,9 +66,23 @@ export default function CoursesPage() {
       setMessage({ type: "success", text: `You're enrolled in ${course.code} ${course.section}.` });
       await Promise.all([loadCourses(), loadEnrollments()]);
     } catch (err) {
+      let errorMessage;
+
+      if (err.serviceDown) {
+        errorMessage = "Enrollment service is currently unavailable. Please try again later.";
+      } else if (err.status === 400) {
+        errorMessage = err.message || "Invalid enrollment request.";
+      } else if (err.status === 409) {
+        errorMessage = err.message || "You are already enrolled in this course.";
+      } else if (err.status === 404) {
+        errorMessage = "The selected course could not be found.";
+      } else {
+        errorMessage = "We couldn't complete your enrollment. Please try again.";
+      }
+
       setMessage({
         type: "error",
-        text: err.serviceDown ? "Enrollment is unavailable right now. You can still browse courses." : err.message,
+        text: errorMessage,
       });
     } finally {
       setBusyId(null);
@@ -99,8 +113,18 @@ export default function CoursesPage() {
 
       {isStudent && enrollError && (
         <div className="notice notice-error" role="alert">
-          <h3>Enrolling is unavailable right now</h3>
-          <p>You can still browse courses. {enrollError.message}</p>
+          <h3>
+            {enrollError.serviceDown
+              ? "Enrollment service is unavailable"
+              : "Unable to load your enrollment information"}
+          </h3>
+
+          <p>
+            {enrollError.serviceDown
+              ? "You can still browse available courses. Please try again later."
+              : "We couldn't retrieve your enrollment records. Please try again."}
+          </p>
+
           <button className="btn btn-small" onClick={loadEnrollments}>
             Try again
           </button>

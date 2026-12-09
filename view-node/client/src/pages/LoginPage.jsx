@@ -16,15 +16,29 @@ export default function LoginPage() {
 
   async function handleSubmit(e) {
     e.preventDefault();
+    if (!idNumber.trim() || !password.trim()) {
+      setError("Please enter both your ID number and password.");
+      return;
+    }
     setError(null);
     setBusy(true);
     try {
       await login(idNumber.trim(), password);
       navigate(location.state?.from || "/courses", { replace: true });
     } catch (err) {
-      setError(
-        err.serviceDown ? "Login is unavailable right now (the Auth node is down). Try again in a moment." : err.message
-      );
+      if (err.serviceDown || err.status === 503) {
+        setError("Login is temporarily unavailable. The Auth service may be down. Please try again later.");
+      } else if (err.status === 401) {
+        setError("Incorrect ID number or password. Please check your credentials and try again.");
+      } else if (err.status === 400) {
+        setError("Please enter a valid ID number and password.");
+      } else if (err.status >= 500) {
+        setError("Something went wrong on our server. Please try again later.");
+      } else if (!err.status) {
+        setError("Unable to connect to the server. Please check your connection and try again.");
+      } else {
+        setError("Unable to log in. Please try again.");
+      }
     } finally {
       setBusy(false);
     }
@@ -51,7 +65,18 @@ export default function LoginPage() {
           <form onSubmit={handleSubmit}>
             <div className="field">
               <label htmlFor="id">ID number</label>
-              <input id="id" value={idNumber} onChange={(e) => setIdNumber(e.target.value)} autoComplete="username" inputMode="numeric" maxLength={8} required />
+              <input
+                id="id"
+                value={idNumber}
+                onChange={(e) => {
+                  setIdNumber(e.target.value);
+                  setError(null);
+                }}
+                autoComplete="username"
+                inputMode="numeric"
+                maxLength={8}
+                required
+              />
             </div>
             <div className="field">
               <label htmlFor="password">Password</label>
@@ -59,7 +84,10 @@ export default function LoginPage() {
                 id="password"
                 type="password"
                 value={password}
-                onChange={(e) => setPassword(e.target.value)}
+                onChange={(e) => {
+                  setPassword(e.target.value);
+                  setError(null);
+                }}
                 autoComplete="current-password"
                 required
               />

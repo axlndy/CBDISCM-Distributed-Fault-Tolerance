@@ -21,7 +21,37 @@ export default function MyGradesPage() {
     try {
       setGrades(await myGrades());
     } catch (err) {
-      setError(err);
+      if (err.serviceDown || err.status === 503) {
+        setError({
+          message: "Grades are temporarily unavailable. The Grades service may be down. Please try again later.",
+          type: "service",
+        });
+      } else if (err.status === 401) {
+        setError({
+          message: "Your session has expired. Please log in again.",
+          type: "auth",
+        });
+      } else if (err.status === 403) {
+        setError({
+          message: "You don't have permission to view these grades.",
+          type: "permission",
+        });
+      } else if (err.status >= 500) {
+        setError({
+          message: "Something went wrong while retrieving your grades. Please try again later.",
+          type: "server",
+        });
+      } else if (!err.status) {
+        setError({
+          message: "Unable to connect to the server. Please check your connection and try again.",
+          type: "network",
+        });
+      } else {
+        setError({
+          message: "Unable to load your grades. Please try again.",
+          type: "unknown",
+        });
+      }
     } finally {
       setLoading(false);
     }
@@ -51,7 +81,27 @@ export default function MyGradesPage() {
       />
 
       {loading && <p className="muted">Loading grades…</p>}
-      {!loading && error && <ServiceDown error={error} onRetry={load} />}
+      {!loading && error && (
+        <div className="notice notice-error" role="alert">
+          <h3>
+            {error.type === "service"
+              ? "Grades service unavailable"
+              : error.type === "auth"
+              ? "Session expired"
+              : error.type === "permission"
+              ? "Access denied"
+              : error.type === "network"
+              ? "Connection problem"
+              : "Unable to load grades"}
+          </h3>
+
+          <p>{error.message}</p>
+
+          <button className="btn btn-small" onClick={load}>
+            Try again
+          </button>
+        </div>
+      )}
       {!loading && !error && grades.length === 0 && <p className="muted">No grades posted yet.</p>}
 
       {!loading &&
@@ -96,7 +146,7 @@ export default function MyGradesPage() {
                 <div className="table-foot">
                   <span>Term GPA</span>
                   <span className="mono">
-                    {gpa(rows).toFixed(2)} ({units} units)
+                    {gpa(rows) !== null ? gpa(rows).toFixed(2) : "N/A"} ({units} units)
                   </span>
                 </div>
               </div>
