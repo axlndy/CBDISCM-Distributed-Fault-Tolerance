@@ -4,6 +4,7 @@ import { NavLink, Outlet, useNavigate } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext";
 import { formatName } from "../utils/names";
 import logoWhite from "../assets/logo-white.png"; // white version for the green top bar
+import NodeStatusBar from "./NodeStatusBar";
 
 export default function Layout() {
   const { user, logout } = useAuth();
@@ -23,6 +24,7 @@ export default function Layout() {
         <nav>
           <NavLink to="/courses">Courses</NavLink>
           <NavLink to="/schedule">My schedule</NavLink>
+          <NavLink to="/analytics">Analytics</NavLink>
           {user.role === "student" && <NavLink to="/grades">My grades</NavLink>}
           {user.role === "faculty" && <NavLink to="/upload-grades">Upload grades</NavLink>}
         </nav>
@@ -35,6 +37,7 @@ export default function Layout() {
           </button>
         </div>
       </header>
+      <NodeStatusBar/>
       <main className="page">
         <Outlet />
       </main>

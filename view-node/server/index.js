@@ -9,6 +9,8 @@ const authRoutes = require("./routes/authRoutes");
 const enrollmentRoutes = require("./routes/enrollmentRoutes");
 const gradeRoutes = require("./routes/gradeRoutes");
 const scheduleRoutes = require("./routes/scheduleRoutes");
+const analyticsRoutes = require("./routes/analyticsRoutes");
+const healthRoutes = require("./routes/healthRoutes");
 
 const app = express();
 app.use(express.json());
@@ -19,6 +21,8 @@ app.use("/api/auth", authRoutes);
 app.use("/api/enrollments", enrollmentRoutes);
 app.use("/api/grades", gradeRoutes);
 app.use("/api/schedule", scheduleRoutes);
+app.use("/api/analytics", analyticsRoutes);
+app.use("/api/health", healthRoutes);
 
 app.get("/api/health", (req, res) => res.json({ status: "ok", node: "view-node" }));
 
