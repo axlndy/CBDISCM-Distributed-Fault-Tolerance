@@ -5,6 +5,12 @@ function mapErrorToGrpc(err) {
   if (err.domainCode && grpc.status[err.domainCode] !== undefined) {
     return { code: grpc.status[err.domainCode], message: err.message };
   }
+  if (err.code === "25006") {
+    return {
+      code: grpc.status.UNAVAILABLE,
+      message: "Primary database is offline (read-only failover active). Uploading grades is temporarily unavailable.",
+    };
+  }
   return { code: grpc.status.INTERNAL, message: "Grades operation failed." };
 }
 
