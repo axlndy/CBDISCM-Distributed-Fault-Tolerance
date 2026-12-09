@@ -3,6 +3,8 @@ import { Navigate, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext";
 import { MOCK } from "../api/client";
 import { useToast } from "../components/ToastContext";
+import logoWhite from "../assets/logo-white.png"; // white version for the green top bar
+import logoGreen from "../assets/logo-green.png"; // green version for the white login box
 
 export default function LoginPage() {
   const { user, login } = useAuth();
@@ -48,12 +50,15 @@ export default function LoginPage() {
   return (
     <>
       <header className="topbar">
-        <span className="wordmark">Online Enrollment</span>
+        <span className="wordmark">
+          <img src={logoWhite} alt="EnrollEase" className="logo" />
+        </span>
       </header>
 
       {/* Centers the login box in the space below the top bar */}
       <main className="login-wrap">
         <div className="login-card">
+          <img src={logoGreen} alt="" className="login-logo" />
           <h1>Log in</h1>
           <p>Use your ID number and password.</p>
 
