@@ -17,6 +17,7 @@ function mapError(err) {
 
     case "COURSE_CLOSED":
     case "COURSE_FULL":
+    case "SCHEDULE_CONFLICT":
       return {
         code: grpc.status.FAILED_PRECONDITION,
         message: err.message,
@@ -26,6 +27,12 @@ function mapError(err) {
       return {
         code: grpc.status.ALREADY_EXISTS,
         message: err.message,
+      };
+
+    case "25006":
+      return {
+        code: grpc.status.UNAVAILABLE,
+        message: "Primary database is offline (read-only failover active). Enrolling is temporarily unavailable.",
       };
 
     default: {

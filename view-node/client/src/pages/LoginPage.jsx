@@ -2,16 +2,17 @@ import { useState } from "react";
 import { Navigate, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext";
 import { MOCK } from "../api/client";
+import { useToast } from "../components/ToastContext";
 import logoWhite from "../assets/logo-white.png"; // white version for the green top bar
 import logoGreen from "../assets/logo-green.png"; // green version for the white login box
 
 export default function LoginPage() {
   const { user, login } = useAuth();
+  const { notify } = useToast();
   const navigate = useNavigate();
   const location = useLocation();
   const [idNumber, setIdNumber] = useState("");
   const [password, setPassword] = useState("");
-  const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
 
   if (user) return <Navigate to="/courses" replace />;
@@ -19,28 +20,28 @@ export default function LoginPage() {
   async function handleSubmit(e) {
     e.preventDefault();
     if (!idNumber.trim() || !password.trim()) {
-      setError("Please enter both your ID number and password.");
+      notify({ type: "error", text: "Please enter both your ID number and password." });
       return;
     }
-    setError(null);
     setBusy(true);
     try {
       await login(idNumber.trim(), password);
+      notify({ type: "success", text: "Logged in successfully." });
       navigate(location.state?.from || "/courses", { replace: true });
     } catch (err) {
+      let msg = "Unable to log in. Please try again.";
       if (err.serviceDown || err.status === 503) {
-        setError("Login is temporarily unavailable. The Auth service may be down. Please try again later.");
+        msg = "Login is temporarily unavailable. The Auth service may be down. Please try again later.";
       } else if (err.status === 401) {
-        setError("Incorrect ID number or password. Please check your credentials and try again.");
+        msg = "Incorrect ID number or password. Please check your credentials and try again.";
       } else if (err.status === 400) {
-        setError("Please enter a valid ID number and password.");
+        msg = "Please enter a valid ID number and password.";
       } else if (err.status >= 500) {
-        setError("Something went wrong on our server. Please try again later.");
+        msg = "Something went wrong on our server. Please try again later.";
       } else if (!err.status) {
-        setError("Unable to connect to the server. Please check your connection and try again.");
-      } else {
-        setError("Unable to log in. Please try again.");
+        msg = "Unable to connect to the server. Please check your connection and try again.";
       }
+      notify({ type: "error", text: msg });
     } finally {
       setBusy(false);
     }
@@ -61,22 +62,13 @@ export default function LoginPage() {
           <h1>Log in</h1>
           <p>Use your ID number and password.</p>
 
-          {error && (
-            <div className="notice notice-error" role="alert">
-              {error}
-            </div>
-          )}
-
           <form onSubmit={handleSubmit}>
             <div className="field">
               <label htmlFor="id">ID number</label>
               <input
                 id="id"
                 value={idNumber}
-                onChange={(e) => {
-                  setIdNumber(e.target.value);
-                  setError(null);
-                }}
+                onChange={(e) => setIdNumber(e.target.value)}
                 autoComplete="username"
                 inputMode="numeric"
                 maxLength={8}
@@ -89,10 +81,7 @@ export default function LoginPage() {
                 id="password"
                 type="password"
                 value={password}
-                onChange={(e) => {
-                  setPassword(e.target.value);
-                  setError(null);
-                }}
+                onChange={(e) => setPassword(e.target.value)}
                 autoComplete="current-password"
                 required
               />

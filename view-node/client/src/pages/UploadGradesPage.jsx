@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { facultyCourses, roster, uploadGrades } from "../api/grades";
 import PageHeader from "../components/PageHeader";
-import ServiceDown from "../components/ServiceDown";
+import { useToast } from "../components/ToastContext";
 import { compareByLastName, formatName } from "../utils/names";
 
 const GRADE_OPTIONS = ["4.0", "3.5", "3.0", "2.5", "2.0", "1.5", "1.0", "0.0"];
@@ -83,11 +83,13 @@ function getFriendlyError(err, action) {
   return {
     type: "unknown",
     title: "Something went wrong",
-    message: `Unable to complete the request. Please try again.`,
+    message: "Unable to complete the request. Please try again.",
   };
 }
 
 export default function UploadGradesPage() {
+  const { notify } = useToast();
+
   const [courses, setCourses] = useState([]);
   const [courseId, setCourseId] = useState("");
   const [coursesError, setCoursesError] = useState(null);
@@ -98,7 +100,6 @@ export default function UploadGradesPage() {
   const [error, setError] = useState(null);
 
   const [saving, setSaving] = useState(false);
-  const [message, setMessage] = useState(null);
 
   const loadCourses = useCallback(async () => {
     setCoursesError(null);
@@ -107,24 +108,27 @@ export default function UploadGradesPage() {
       setCourses(list);
       if (list.length > 0) setCourseId((current) => current || String(list[0].id));
     } catch (err) {
-      setCoursesError(getFriendlyError(err, "loading your courses"));
+      const friendly = getFriendlyError(err, "loading your courses");
+      setCoursesError(friendly);
+      notify({ type: "error", text: `${friendly.title}: ${friendly.message}` });
     }
-  }, []);
+  }, [notify]);
 
   const loadRoster = useCallback(async () => {
     if (!courseId) return;
     setLoading(true);
     setError(null);
     setEdits({});
-    setMessage(null);
     try {
       setStudents((await roster(Number(courseId))).sort(compareByLastName));
     } catch (err) {
-      setError(getFriendlyError(err, "loading the class list"));
+      const friendly = getFriendlyError(err, "loading the class list");
+      setError(friendly);
+      notify({ type: "error", text: `${friendly.title}: ${friendly.message}` });
     } finally {
       setLoading(false);
     }
-  }, [courseId]);
+  }, [courseId, notify]);
 
   useEffect(() => {
     loadCourses();
@@ -146,18 +150,16 @@ export default function UploadGradesPage() {
 
   async function handleSave() {
     setSaving(true);
-    setMessage(null);
     try {
       // student_id is the 8-digit ID number (a string), so it's sent as-is
       const entries = changed.map(([student_id, grade]) => ({ student_id, grade: Number(grade) }));
       const { saved } = await uploadGrades(Number(courseId), entries);
-      setMessage({ type: "success", text: `Saved ${saved} ${saved === 1 ? "grade" : "grades"}.` });
+      notify({ type: "success", text: `Saved ${saved} ${saved === 1 ? "grade" : "grades"}.` });
       setStudents((await roster(Number(courseId))).sort(compareByLastName));
       setEdits({});
     } catch (err) {
       const friendlyError = getFriendlyError(err, "saving grades");
-
-      setMessage({
+      notify({
         type: "error",
         text: `${friendlyError.title}: ${friendlyError.message} Your entries are still here.`,
       });
@@ -201,12 +203,6 @@ export default function UploadGradesPage() {
       )}
 
       <div className="section">
-        {message && (
-          <div className={`notice notice-${message.type}`} role="status">
-            {message.text}
-          </div>
-        )}
-
         {loading && <p className="muted">Loading class list…</p>}
         {!loading && error && (
           <div className="notice notice-error" role="alert">
