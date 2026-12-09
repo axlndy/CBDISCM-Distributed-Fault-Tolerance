@@ -15,6 +15,78 @@ function normalizeGrade(text) {
   return GRADE_OPTIONS.includes(fixed) ? fixed : null;
 }
 
+function getFriendlyError(err, action) {
+  if (err.serviceDown || err.status === 503) {
+    return {
+      type: "service",
+      title: "Grades service unavailable",
+      message: `The Grades service is temporarily unavailable. Your ${action} could not be completed. Please try again later.`,
+    };
+  }
+
+  if (err.status === 401) {
+    return {
+      type: "auth",
+      title: "Session expired",
+      message: "Your session has expired. Please log in again.",
+    };
+  }
+
+  if (err.status === 403) {
+    return {
+      type: "permission",
+      title: "Access denied",
+      message: "You don't have permission to perform this action.",
+    };
+  }
+
+  if (err.status === 404) {
+    return {
+      type: "notFound",
+      title: "Resource not found",
+      message: "The requested course or Grades endpoint could not be found. Please check the selected course or contact the administrator.",
+    };
+  }
+
+  if (err.status === 400) {
+    return {
+      type: "validation",
+      title: "Invalid information",
+      message: err.message || "Please check the grade information and try again.",
+    };
+  }
+
+  if (err.status === 409) {
+    return {
+      type: "conflict",
+      title: "Unable to save grades",
+      message: err.message || "Some grades may have already been submitted or changed. Please refresh the class list and try again.",
+    };
+  }
+
+  if (err.status >= 500) {
+    return {
+      type: "server",
+      title: "Server error",
+      message: `Something went wrong while ${action}. Please try again later.`,
+    };
+  }
+
+  if (!err.status) {
+    return {
+      type: "network",
+      title: "Connection problem",
+      message: "Unable to connect to the server. Please check your connection and try again.",
+    };
+  }
+
+  return {
+    type: "unknown",
+    title: "Something went wrong",
+    message: `Unable to complete the request. Please try again.`,
+  };
+}
+
 export default function UploadGradesPage() {
   const [courses, setCourses] = useState([]);
   const [courseId, setCourseId] = useState("");
@@ -35,7 +107,7 @@ export default function UploadGradesPage() {
       setCourses(list);
       if (list.length > 0) setCourseId((current) => current || String(list[0].id));
     } catch (err) {
-      setCoursesError(err);
+      setCoursesError(getFriendlyError(err, "loading your courses"));
     }
   }, []);
 
@@ -48,7 +120,7 @@ export default function UploadGradesPage() {
     try {
       setStudents((await roster(Number(courseId))).sort(compareByLastName));
     } catch (err) {
-      setError(err);
+      setError(getFriendlyError(err, "loading the class list"));
     } finally {
       setLoading(false);
     }
@@ -83,9 +155,11 @@ export default function UploadGradesPage() {
       setStudents((await roster(Number(courseId))).sort(compareByLastName));
       setEdits({});
     } catch (err) {
+      const friendlyError = getFriendlyError(err, "saving grades");
+
       setMessage({
         type: "error",
-        text: err.serviceDown ? "Grades can't be saved right now (the Grades node is down). Your entries are still here." : err.message,
+        text: `${friendlyError.title}: ${friendlyError.message} Your entries are still here.`,
       });
     } finally {
       setSaving(false);
@@ -101,7 +175,15 @@ export default function UploadGradesPage() {
         description={courses[0]?.term}
       />
 
-      {coursesError && <ServiceDown error={coursesError} onRetry={loadCourses} />}
+      {coursesError && (
+        <div className="notice notice-error" role="alert">
+          <h3>{coursesError.title}</h3>
+          <p>{coursesError.message}</p>
+          <button className="btn btn-small" onClick={loadCourses}>
+            Try again
+          </button>
+        </div>
+      )}
 
       {!coursesError && (
         <div className="controls">
@@ -126,7 +208,15 @@ export default function UploadGradesPage() {
         )}
 
         {loading && <p className="muted">Loading class list…</p>}
-        {!loading && error && <ServiceDown error={error} onRetry={loadRoster} />}
+        {!loading && error && (
+          <div className="notice notice-error" role="alert">
+            <h3>{error.title}</h3>
+            <p>{error.message}</p>
+            <button className="btn btn-small" onClick={loadRoster}>
+              Try again
+            </button>
+          </div>
+        )}
 
         {!loading && !error && course && (
           <>

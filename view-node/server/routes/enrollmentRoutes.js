@@ -1,76 +1,64 @@
 const express = require("express");
-const grpc = require("@grpc/grpc-js");
 const enrollmentClient = require("../grpc-clients/enrollmentClient");
+const { callService, toHttpError } = require("../grpc-clients/callService");
 const { requireAuth, requireRole } = require("../middleware/requireAuth");
 
 const router = express.Router();
-const GRPC_DEADLINE_MS = Number(process.env.GRPC_DEADLINE_MS) || 2000;
 
-function callEnrollment(method, request) {
-  return new Promise((resolve, reject) => {
-    const deadline = new Date(Date.now() + GRPC_DEADLINE_MS);
-    enrollmentClient[method](request, { deadline }, (err, response) => {
-      if (err) return reject(err);
-      resolve(response);
-    });
-  });
-}
-
-function handleGrpcError(err, res) {
-  if (
-    err.code === grpc.status.UNAVAILABLE ||
-    err.code === grpc.status.DEADLINE_EXCEEDED
-  ) {
-    return res.status(503).json({ error: "Enrollment service is currently unavailable" });
-  }
-  if (err.code === grpc.status.ALREADY_EXISTS) {
-    return res.status(409).json({ error: err.details || "Already enrolled in this section" });
-  }
-  if (
-    err.code === grpc.status.FAILED_PRECONDITION ||
-    err.code === grpc.status.INVALID_ARGUMENT
-  ) {
-    return res.status(400).json({ error: err.details || "Cannot enroll in this section" });
-  }
-  if (err.code === grpc.status.NOT_FOUND) {
-    return res.status(404).json({ error: err.details || "Course section not found" });
-  }
-  console.error("[view-node] Enrollment error:", err);
-  return res.status(500).json({ error: "Internal server error" });
-}
-
-// Students only for all enrollment endpoints
 router.use(requireAuth, requireRole("student"));
 
-async function handleList(req, res) {
-  try {
-    const result = await callEnrollment("ListMyEnrollments", {
-      student_id: req.user.id_number,
-    });
-    return res.json(result.enrollments || []);
-  } catch (err) {
-    return handleGrpcError(err, res);
-  }
-}
-
-router.get("/", handleList);
-router.get("/me", handleList);
-
+// POST /api/enrollments
+// Enroll the currently logged-in student.
 router.post("/", async (req, res) => {
-  try {
-    const courseId = Number(req.body?.course_id);
-    if (!Number.isInteger(courseId) || courseId <= 0) {
-      return res.status(400).json({ error: "Valid course_id is required" });
-    }
+  const courseId = Number(req.body && req.body.course_id);
 
-    const created = await callEnrollment("Enroll", {
+  if (!Number.isInteger(courseId) || courseId <= 0) {
+    return res.status(400).json({
+      error: "A valid course_id is required.",
+    });
+  }
+
+  try {
+    const response = await callService(enrollmentClient, "Enroll", {
       student_id: req.user.id_number,
       course_id: courseId,
     });
-    return res.status(201).json(created);
+
+    return res.status(201).json(response);
   } catch (err) {
-    return handleGrpcError(err, res);
+    console.error("[view-node] Enroll failed:", err.code, err.details);
+
+    const { status, body } = toHttpError(err, "Enrollment service");
+    return res.status(status).json(body);
   }
 });
+
+// Shared handler for retrieving the student's enrollments.
+async function getMyEnrollments(req, res) {
+  try {
+    const response = await callService(
+      enrollmentClient,
+      "ListMyEnrollments",
+      {
+        student_id: req.user.id_number,
+      }
+    );
+
+    return res.json(response.enrollments || []);
+  } catch (err) {
+    console.error(
+      "[view-node] ListMyEnrollments failed:",
+      err.code,
+      err.details
+    );
+
+    const { status, body } = toHttpError(err, "Enrollment service");
+    return res.status(status).json(body);
+  }
+}
+
+// Support both frontend URL formats.
+router.get("/", getMyEnrollments);
+router.get("/me", getMyEnrollments);
 
 module.exports = router;

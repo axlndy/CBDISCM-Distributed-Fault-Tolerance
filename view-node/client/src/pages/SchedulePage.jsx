@@ -47,7 +47,42 @@ export default function SchedulePage() {
     try {
       setData(await mySchedule());
     } catch (err) {
-      setError(err);
+      if (err.serviceDown || err.status === 503) {
+        setError({
+          type: "service",
+          message: "Your schedule is temporarily unavailable. The Schedule service may be down. Please try again later.",
+        });
+      } else if (err.status === 401) {
+        setError({
+          type: "auth",
+          message: "Your session has expired. Please log in again.",
+        });
+      } else if (err.status === 403) {
+        setError({
+          type: "permission",
+          message: "You don't have permission to view this schedule.",
+        });
+      } else if (err.status === 404) {
+        setError({
+          type: "notFound",
+          message: "The schedule endpoint could not be found. Please contact the administrator.",
+        });
+      } else if (err.status >= 500) {
+        setError({
+          type: "server",
+          message: "Something went wrong while retrieving your schedule. Please try again later.",
+        });
+      } else if (!err.status) {
+        setError({
+          type: "network",
+          message: "Unable to connect to the server. Please check your internet connection and try again.",
+        });
+      } else {
+        setError({
+          type: "unknown",
+          message: "Unable to load your schedule. Please try again.",
+        });
+      }
     } finally {
       setLoading(false);
     }
@@ -73,7 +108,29 @@ export default function SchedulePage() {
       />
 
       {loading && <p className="muted">Loading schedule…</p>}
-      {!loading && error && <ServiceDown error={error} onRetry={load} />}
+      {!loading && error && (
+        <div className="notice notice-error" role="alert">
+          <h3>
+            {error.type === "service"
+              ? "Schedule service unavailable"
+              : error.type === "auth"
+              ? "Session expired"
+              : error.type === "permission"
+              ? "Access denied"
+              : error.type === "notFound"
+              ? "Schedule endpoint not found"
+              : error.type === "network"
+              ? "Connection problem"
+              : "Unable to load schedule"}
+          </h3>
+
+          <p>{error.message}</p>
+
+          <button className="btn btn-small" onClick={load}>
+            Try again
+          </button>
+        </div>
+      )}
       {!loading && !error && meetings.length === 0 && (
         <p className="muted">{isStudent ? "You're not enrolled in any classes this term." : "You have no classes this term."}</p>
       )}

@@ -1,138 +1,108 @@
 const express = require("express");
-const grpc = require("@grpc/grpc-js");
 const gradesClient = require("../grpc-clients/gradesClient");
+const { callService, toHttpError } = require("../grpc-clients/callService");
 const { requireAuth, requireRole } = require("../middleware/requireAuth");
 
 const router = express.Router();
-const GRPC_DEADLINE_MS = Number(process.env.GRPC_DEADLINE_MS) || 2000;
 
-function callGrades(method, request) {
-  return new Promise((resolve, reject) => {
-    const deadline = new Date(Date.now() + GRPC_DEADLINE_MS);
-    gradesClient[method](request, { deadline }, (err, response) => {
-      if (err) return reject(err);
-      resolve(response);
-    });
-  });
-}
-
-function handleGrpcError(err, res) {
-  if (
-    err.code === grpc.status.UNAVAILABLE ||
-    err.code === grpc.status.DEADLINE_EXCEEDED
-  ) {
-    return res.status(503).json({ error: "Grades service is currently unavailable" });
-  }
-  if (err.code === grpc.status.PERMISSION_DENIED) {
-    return res.status(403).json({ error: err.details || "Forbidden" });
-  }
-  if (
-    err.code === grpc.status.INVALID_ARGUMENT ||
-    err.code === grpc.status.FAILED_PRECONDITION
-  ) {
-    return res.status(400).json({ error: err.details || "Invalid grade request" });
-  }
-  if (err.code === grpc.status.NOT_FOUND) {
-    return res.status(404).json({ error: err.details || "Course section not found" });
-  }
-  console.error("[view-node] Grades error:", err);
-  return res.status(500).json({ error: "Internal server error" });
-}
-
-router.use(requireAuth);
-
-// GET /api/grades/me (Student only)
-// -> [{ code, title, units, term, grade }]
-router.get("/me", requireRole("student"), async (req, res) => {
+// GET /api/grades/my or /api/grades/me - student's grades
+async function getMyGrades(req, res) {
   try {
-    const result = await callGrades("GetMyGrades", {
+    const response = await callService(gradesClient, "GetMyGrades", {
       student_id: req.user.id_number,
     });
-    const grades = (result.grades || []).map((g) => ({
-      id: g.id,
-      course_id: g.course_id,
-      code: g.code,
-      title: g.title,
-      section: g.section,
-      units: g.units,
-      term: g.term,
-      grade: Number(g.grade),
-    }));
-    return res.json(grades);
-  } catch (err) {
-    return handleGrpcError(err, res);
-  }
-});
 
-// GET /api/grades/courses (Faculty only, current term)
-router.get("/courses", requireRole("faculty"), async (req, res) => {
+    return res.json(response.grades || []);
+  } catch (err) {
+    console.error(
+      "[view-node] GetMyGrades failed:",
+      err.code,
+      err.details
+    );
+
+    const { status, body } = toHttpError(err, "Grades service");
+    return res.status(status).json(body);
+  }
+}
+
+router.get("/my", requireAuth, requireRole("student"), getMyGrades);
+router.get("/me", requireAuth, requireRole("student"), getMyGrades);
+
+// GET /api/grades/faculty/courses
+router.get("/faculty/courses", requireAuth, requireRole("faculty"), async (req, res) => {
   try {
-    const result = await callGrades("GetFacultyCourses", {
+    const response = await callService(gradesClient, "GetFacultyCourses", {
       faculty_id: req.user.id_number,
     });
-    return res.json(result.courses || []);
+    return res.json(response.courses || []);
   } catch (err) {
-    return handleGrpcError(err, res);
+    console.error("[view-node] GetFacultyCourses failed:", err.code, err.details);
+    const { status, body } = toHttpError(err, "Grades service");
+    return res.status(status).json(body);
   }
 });
 
-// GET /api/grades/roster/:courseId (Faculty only)
-// -> [{ student_id, first_name, middle_name, last_name, suffix, grade | null }]
-router.get("/roster/:courseId", requireRole("faculty"), async (req, res) => {
-  try {
-    const courseId = Number(req.params.courseId);
-    if (!Number.isInteger(courseId) || courseId <= 0) {
-      return res.status(400).json({ error: "Valid courseId is required" });
-    }
+// GET /api/grades/faculty/courses/:courseId/roster
+router.get("/faculty/courses/:courseId/roster", requireAuth, requireRole("faculty"), async (req, res) => {
+  const courseId = Number(req.params.courseId);
+  if (!Number.isInteger(courseId) || courseId <= 0) {
+    return res.status(400).json({ error: "Invalid course ID." });
+  }
 
-    const result = await callGrades("GetRoster", {
+  try {
+    const response = await callService(gradesClient, "GetRoster", {
       course_id: courseId,
       faculty_id: req.user.id_number,
     });
-    const students = (result.students || []).map((s) => ({
-      student_id: s.student_id,
-      first_name: s.first_name,
-      middle_name: s.middle_name || null,
-      last_name: s.last_name,
-      suffix: s.suffix || null,
-      grade: s.has_grade ? Number(s.grade) : null,
-    }));
-    return res.json(students);
+    return res.json(response.students || []);
   } catch (err) {
-    return handleGrpcError(err, res);
+    console.error("[view-node] GetRoster failed:", err.code, err.details);
+    const { status, body } = toHttpError(err, "Grades service");
+    return res.status(status).json(body);
   }
 });
 
-// POST /api/grades (Faculty only)
-// body: { course_id, grades: [{ student_id, grade }] } -> { saved: <number> }
-router.post("/", requireRole("faculty"), async (req, res) => {
+// POST /api/grades/faculty/courses/:courseId/grades
+// Body: { "grades": [{ "student_id": "2024-001", "grade": 1.5 }] }
+router.post("/faculty/courses/:courseId/grades", requireAuth, requireRole("faculty"), async (req, res) => {
+  const courseId = Number(req.params.courseId);
+  const grades = req.body && req.body.grades;
+
+  if (!Number.isInteger(courseId) || courseId <= 0) {
+    return res.status(400).json({ error: "Invalid course ID." });
+  }
+  if (!Array.isArray(grades) || grades.length === 0) {
+    return res.status(400).json({ error: "grades must be a non-empty array." });
+  }
+
+  const validGrades = grades.every((item) =>
+    item &&
+    typeof item.student_id === "string" &&
+    item.student_id.trim() &&
+    typeof item.grade === "number" &&
+    Number.isFinite(item.grade) &&
+    item.grade >= 0 &&
+    item.grade <= 4 &&
+    Number.isInteger(item.grade * 2)
+  );
+  if (!validGrades) {
+    return res.status(400).json({ error: "Each grade needs a student_id and a number from 0.0 to 4.0 in 0.5 steps." });
+  }
+
   try {
-    const courseId = Number(req.body?.course_id);
-    const rawGrades = Array.isArray(req.body?.grades) ? req.body.grades : [];
-
-    if (!Number.isInteger(courseId) || courseId <= 0) {
-      return res.status(400).json({ error: "Valid course_id is required" });
-    }
-
-    const grades = rawGrades
-      .filter((g) => g && g.student_id && g.grade !== null && g.grade !== "" && g.grade !== undefined)
-      .map((g) => ({
-        student_id: String(g.student_id).trim(),
-        grade: Number(g.grade),
-      }));
-
-    if (grades.length === 0) {
-      return res.status(400).json({ error: "Enter at least one grade to save." });
-    }
-
-    const result = await callGrades("UploadGrades", {
+    const response = await callService(gradesClient, "UploadGrades", {
       faculty_id: req.user.id_number,
       course_id: courseId,
-      grades,
+      grades: grades.map((item) => ({
+        student_id: item.student_id.trim(),
+        grade: item.grade,
+      })),
     });
-    return res.json({ saved: Number(result.updated_count || 0) });
+    return res.json(response);
   } catch (err) {
-    return handleGrpcError(err, res);
+    console.error("[view-node] UploadGrades failed:", err.code, err.details);
+    const { status, body } = toHttpError(err, "Grades service");
+    return res.status(status).json(body);
   }
 });
 

@@ -45,7 +45,13 @@ export async function api(method, path, body) {
 
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
-    const err = new Error(data.error || `Request failed (${res.status})`);
+    let message = data.error || `Request failed (${res.status})`;
+
+    if (res.status === 500) {
+      message = "Something went wrong on the server. Please try again.";
+    }
+
+    const err = new Error(message);
     err.status = res.status;
     err.serviceDown = res.status === 503 || data.serviceDown === true;
     throw err;
