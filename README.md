@@ -15,7 +15,8 @@ VIEW NODE  (React + Express gateway)          :4000   ✅ done
    ├──► AUTH NODE        (login / JWT)         :50051   ✅ done
    ├──► COURSE NODE      (view courses)        :50052   ✅ done
    ├──► ENROLLMENT NODE  (enroll)              :50053   ✅ done
-   └──► GRADES NODE      (view / upload)       :50054   ✅ done
+   ├──► GRADES NODE      (view / upload)       :50054   ✅ done
+   └──► SCHEDULE NODE    (weekly schedule)     :50055   ✅ done (bonus #2)
                  │  SQL (connection pool + failover)
                  ▼
      DATABASE PRIMARY (PostgreSQL)             :5432   ✅ done
@@ -54,6 +55,7 @@ services/
   course-service/         Course node: gRPC server + controllers + models + failover pg.Pool
   enrollment-service/     Enrollment node: gRPC server + atomic seat-locking + pg.Pool
   grades-service/         Grades node: gRPC server + student/faculty grade management + failover pg.Pool
+  schedule-service/       Schedule node: weekly class schedule for students and faculty + failover pg.Pool
 docker-compose.yml        starts every node (including DB primary & replica) with one command
 ```
 
@@ -76,19 +78,38 @@ docker compose version
 ### 2. Get the code
 
 ```bash
-git clone [https://github.com/axlndy/CBDISCM-Distributed-Fault-Tolerance.git](https://github.com/axlndy/CBDISCM-Distributed-Fault-Tolerance.git)
+git clone https://github.com/axlndy/CBDISCM-Distributed-Fault-Tolerance.git
 cd CBDISCM-Distributed-Fault-Tolerance
 ```
 
 ### 3. Start everything
 
-Make sure **Docker Desktop is open and running**, then:
+Make sure **Docker Desktop is open and running**.
+
+Optional: create your own settings file. Without it, a default `JWT_SECRET` is used, which is fine for local testing.
+
+```bash
+copy .env.example .env      # Windows (use cp on Mac/Linux), then change JWT_SECRET
+```
+
+Then start everything:
 
 ```bash
 docker compose up -d --build
 ```
 
-The first run takes a few minutes (it downloads, builds, and initializes primary + replica replication). When it's done, `docker compose ps` should show all 7 containers as `Up` / `Healthy`.
+The first run takes a few minutes (it downloads, builds, and initializes primary + replica replication). When it's done, `docker compose ps` should show all **8 containers** as `Up` / `Healthy`:
+
+| Container | Node | Port |
+|---|---|---|
+| `view-node` | View (React + gateway) | 4000 |
+| `auth-service` | Auth | 50051 |
+| `course-service` | Course | 50052 |
+| `enrollment-service` | Enrollment | 50053 |
+| `grades-service` | Grades | 50054 |
+| `schedule-service` | Schedule | 50055 |
+| `enrollment-db` | Database primary | 5432 |
+| `enrollment-db-replica` | Database replica (read-only) | 5433 |
 
 ### 4. Open the app
 
@@ -127,7 +148,7 @@ If someone changed `db/init.sql` or replication scripts under `db/`, also reset 
 
 - **`no configuration file provided: not found`**: you're in the wrong folder. `cd` into the project folder first.
 - **`error during connect` / `cannot connect to the Docker daemon`**: Docker Desktop isn't running. Open it and wait for "Engine running".
-- **`port is already allocated`**: something else is using port 4000, 5432, 5433, or 50051–50054 (often a local PostgreSQL install on 5432). Stop that program, or change the left-side port in `docker-compose.yml`.
+- **`port is already allocated`**: something else is using port 4000, 5432, 5433, or 50051–50055 (often a local PostgreSQL install on 5432). Stop that program, or change the left-side port in `docker-compose.yml`.
 - **Page loads but says "unavailable"**: check `docker compose ps`. If a node isn't running, start it and check its logs.
 - **Replica fails to start after pulling updates**: run `docker compose down -v` then `docker compose up -d --build` so `00-replication.sh` creates the `replicator` user on a fresh primary volume.
 
@@ -178,14 +199,21 @@ Requirements: Node.js 20+, and a PostgreSQL database (local install or Supabase)
    npm install
    npm start
    ```
-6. **View node, gateway**
+6. **Schedule node**
+   ```bash
+   cd services/schedule-service
+   copy .env.example .env
+   npm install
+   npm start
+   ```
+7. **View node, gateway**
    ```bash
    cd view-node/server
    copy .env.example .env      # ensure JWT_SECRET matches auth-service
    npm install
    npm start
    ```
-7. **View node, React (development mode with hot reload)**
+8. **View node, React (development mode with hot reload)**
    ```bash
    cd view-node/client
    npm install
@@ -209,7 +237,7 @@ Normal mode (`npm run dev`, or Docker) calls the real gRPC nodes.
 
 ### API the pages expect
 
-Each file in `view-node/client/src/api/` lists the exact endpoints and data its page uses (`auth.js`, `courses.js`, `enrollments.js`, `grades.js`).
+Each file in `view-node/client/src/api/` lists the exact endpoints and data its page uses (`auth.js`, `courses.js`, `enrollments.js`, `grades.js`, `schedule.js`).
 
 ### Design rules
 
@@ -217,13 +245,37 @@ Simple style: green top bar (La Salle green `#00703C`), light gray page, white t
 
 ## Fault tolerance tests
 
-With all 7 containers running in Docker, stop any single node to verify isolated failure, then start it again (no restart of `view-node` is needed):
+With all 8 containers running in Docker, stop any single node to verify isolated failure, then start it again (no restart of `view-node` is needed):
 
 - **Auth node down:** `docker compose stop auth-service` → new logins and logouts return **503** ("Login is unavailable right now"), while **already logged-in users stay logged in** and can keep using Courses, Enrollment, and Grades via stateless JWT verification in the gateway. Restore with `docker compose start auth-service`.
 - **Course node down:** `docker compose stop course-service` → Courses page shows **"Course service is currently unavailable"** while auth and grades stay up. Restore with `docker compose start course-service`.
 - **Enrollment node down:** `docker compose stop enrollment-service` → Courses table still loads from `course-service`, while only the enrollment banner displays **"Enrollment service is currently unavailable"** and enroll buttons degrade to read-only status tags. Restore with `docker compose start enrollment-service`.
 - **Grades node down:** `docker compose stop grades-service` → Student **My grades** and Faculty **Upload grades** show **"Grades service is currently unavailable"** while login, courses, and enrollment keep working. Restore with `docker compose start grades-service`.
-- **Primary database down (Bonus #1 failover):** `docker compose stop postgres` → services configured with `DATABASE_REPLICA_URL` automatically fail over to `postgres-replica` (after a 1s connect timeout) so reads (viewing courses, checking previous grades, logging in) stay online while writes fail gracefully. Restore with `docker compose start postgres`.
+- **Schedule node down:** `docker compose stop schedule-service` → only **My schedule** shows **"Schedule service is currently unavailable"**; every other page keeps working. Restore with `docker compose start schedule-service`.
+- **Primary database down (Bonus #1 failover):** `docker compose stop postgres` → services configured with `DATABASE_REPLICA_URL` automatically fail over to `postgres-replica` (after a 1s connect timeout) so reads (logging in, viewing courses, grades and schedules) stay online while writes (enrolling, uploading grades) fail gracefully. Restore with `docker compose start postgres`.
+
+### Database failover demo (step by step)
+
+Start with everything running, then:
+
+1. **Check replication:** change data on the primary and read it from the replica.
+   ```bash
+   docker exec enrollment-db psql -U enrollment -d enrollment -c "UPDATE courses SET enrolled_count = 13 WHERE id = 1;"
+   docker exec enrollment-db-replica psql -U enrollment -d enrollment -c "SELECT enrolled_count FROM courses WHERE id = 1;"
+   ```
+   The replica shows **13**. (Set it back to 12 afterwards.)
+2. **Stop the primary:** `docker compose stop postgres`
+3. **Show reads still work:** log in, open Courses, My grades, My schedule. `docker compose logs course-service` shows `Primary database unreachable ... Using the replica.`
+4. **Show writes are blocked:** enrolling fails, because the replica is read-only.
+5. *(Optional)* **Promote the replica** so writes work again:
+   ```bash
+   docker exec enrollment-db-replica psql -U enrollment -d enrollment -c "SELECT pg_promote();"
+   ```
+   The services automatically send writes to it, with no code changes.
+6. **Reset afterwards:** `docker compose down -v` then `docker compose up -d --build`.
+   Don't start the old primary again after promoting, or there will be two primaries with different data (split-brain).
+
+**Important:** keep the other nodes running while the primary is down. Don't rebuild or restart them during the test: the Auth node writes to the database when it starts, which fails on the read-only replica.
 
 How it works:
 - Every gRPC call from the gateway uses a **2-second deadline**.
@@ -241,10 +293,11 @@ AUTH_SERVICE_URL=192.168.1.22:50051
 COURSE_SERVICE_URL=192.168.1.23:50052
 ENROLLMENT_SERVICE_URL=192.168.1.24:50053
 GRADES_SERVICE_URL=192.168.1.25:50054
+SCHEDULE_SERVICE_URL=192.168.1.26:50055
 JWT_SECRET=<same-secret-as-auth-service>
 ```
 
-All machines must be on the same network (or connected via Tailscale), and the gRPC ports (50051–50054) must be allowed through the firewall.
+All machines must be on the same network (or connected via Tailscale), and the gRPC ports (50051–50055) must be allowed through the firewall. The service nodes also need to reach the database machine on 5432 (primary) and 5433 (replica).
 
 ## Sample accounts (password: `password`)
 
@@ -274,11 +327,11 @@ After changing `init.sql` or replication scripts, reset both database volumes wi
 - [x] **Enrollment node (`:50053`):** Enroll in open current-term courses with atomic DB transaction (`FOR UPDATE` seat-locking), confirmation guardrail, and `requireAuth` gateway middleware
 - [x] **Grades node (`:50054`):** Students view previous grades across terms; faculty view class rosters and upload grades (`0.0–4.0`)
 - [x] Fault tolerance: 2-second gRPC deadlines, HTTP 503 graceful degradation, independent node recovery
+- [x] **Schedule node (`:50055`) — Bonus #2:** Weekly schedule for students (enrolled classes) and faculty (classes they teach): weekly grid + class list with day, time and room
 - [x] **Bonus #1:** Redundant database / persistence layer (PostgreSQL primary + streaming read replica with automatic read failover)
 - [x] **Bonus #3:** Database connection pooling (`pg.Pool`, `max: 10`) across all service nodes
 
 ### Upcoming
 - [ ] **Enrollment enhancement:** Drop enrolled course (`Drop` RPC + UI button) and replica failover wiring in `enrollment-service`
-- [ ] **Bonus #2:** Additional feature on its own dedicated gRPC node (e.g., Schedule/Conflict-Check node or Academic GPA Analytics node)
 - [ ] **UI polish:** Replace grade `datalist` with a styled `select`, add custom confirm modal, and add a live node status bar
 - [ ] **Deliverables:** Multi-node demo video and architecture/fault-tolerance slides

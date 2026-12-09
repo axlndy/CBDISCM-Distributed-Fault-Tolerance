@@ -17,7 +17,8 @@ app.use(express.json());
 app.use("/api/courses", courseRoutes);
 app.use("/api/auth", authRoutes);
 app.use("/api/enrollments", enrollmentRoutes);
-// Coming next: /api/auth, /api/enrollments, /api/grades
+app.use("/api/grades", gradeRoutes);
+app.use("/api/schedule", scheduleRoutes);
 
 app.get("/api/health", (req, res) => res.json({ status: "ok", node: "view-node" }));
 
