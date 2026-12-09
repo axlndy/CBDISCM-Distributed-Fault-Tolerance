@@ -100,14 +100,14 @@ services:
       JWT_SECRET: ${JWT_SECRET:-dev-super-secret-change-me}
       PORT: 4000
       COURSE_SERVICE_URL: course-service:50052
+      ENROLLMENT_SERVICE_URL: enrollment-service:50053
+      GRADES_SERVICE_URL: grades-service:50054
       GRPC_DEADLINE_MS: 2000
     ports:
       - "4000:4000"
     # Note: no depends_on for services on purpose. The View node must start
     # and keep running even when other nodes are down (fault tolerance).
     restart: unless-stopped
-
-  # Coming next: auth-service (50051), enrollment-service (50053), grades-service (50054)
-
+  
 volumes:
   pgdata:
