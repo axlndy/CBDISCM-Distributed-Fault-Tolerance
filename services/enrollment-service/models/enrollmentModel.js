@@ -1,5 +1,4 @@
-
- // MODEL: handles all database operations for enrollment.
+// MODEL: handles all database operations for enrollment.
 const pool = require("../db");
 
 // Custom error helper for enrollment validation.
@@ -10,18 +9,20 @@ function enrollmentError(code, message) {
 }
 
 // Enroll a student in a course.
-// The course row is locked during the transaction to prevent overbooking.
+// Locks both the student row and the course row to prevent schedule races and overbooking.
 async function enrollStudent(studentId, courseId) {
   const client = await pool.connect();
 
   try {
     await client.query("BEGIN");
 
-    // 1. Verify that the student exists and has the student role.
+    // 1. Verify that the student exists, has the student role, and lock their row
+    //    so concurrent enrollments by the same student cannot bypass schedule checks.
     const studentResult = await client.query(
       `SELECT id_number
        FROM users
-       WHERE id_number = $1 AND role = 'student'`,
+       WHERE id_number = $1 AND role = 'student'
+       FOR UPDATE`,
       [studentId]
     );
 
@@ -83,7 +84,40 @@ async function enrollStudent(studentId, courseId) {
       );
     }
 
-    // 6. Insert the enrollment record.
+    // 6. Prevent overlapping schedules with the student's current-term enrollments.
+    const scheduleConflict = await client.query(
+      `SELECT
+         ec.code AS conflict_code,
+         ec.section AS conflict_section,
+         ns.day::text AS day,
+         TO_CHAR(ns.start_time, 'HH24:MI') AS new_start,
+         TO_CHAR(ns.end_time, 'HH24:MI') AS new_end,
+         TO_CHAR(es.start_time, 'HH24:MI') AS existing_start,
+         TO_CHAR(es.end_time, 'HH24:MI') AS existing_end
+       FROM enrollments e
+       JOIN courses ec ON ec.id = e.course_id
+       JOIN terms et ON et.id = ec.term_id AND et.is_current = TRUE
+       JOIN course_schedules es ON es.course_id = ec.id
+       JOIN course_schedules ns ON ns.course_id = $2
+       WHERE e.student_id = $1
+         AND ec.id <> $2
+         AND es.day = ns.day
+         AND ns.start_time < es.end_time
+         AND ns.end_time > es.start_time
+       ORDER BY ns.day, ns.start_time
+       LIMIT 1`,
+      [studentId, courseId]
+    );
+
+    if (scheduleConflict.rowCount > 0) {
+      const conflict = scheduleConflict.rows[0];
+      throw enrollmentError(
+        "SCHEDULE_CONFLICT",
+        `Schedule conflict: ${course.code} ${course.section} (${conflict.day} ${conflict.new_start}-${conflict.new_end}) overlaps with ${conflict.conflict_code} ${conflict.conflict_section} (${conflict.day} ${conflict.existing_start}-${conflict.existing_end}).`
+      );
+    }
+
+    // 7. Insert the enrollment record.
     const enrollmentResult = await client.query(
       `INSERT INTO enrollments (student_id, course_id)
        VALUES ($1, $2)
@@ -91,7 +125,7 @@ async function enrollStudent(studentId, courseId) {
       [studentId, courseId]
     );
 
-    // 7. Update the course seat count.
+    // 8. Update the course seat count.
     await client.query(
       `UPDATE courses
        SET enrolled_count = enrolled_count + 1
@@ -99,7 +133,7 @@ async function enrollStudent(studentId, courseId) {
       [courseId]
     );
 
-    // 8. Save both operations together.
+    // 9. Save both operations together.
     await client.query("COMMIT");
 
     return enrollmentResult.rows[0];

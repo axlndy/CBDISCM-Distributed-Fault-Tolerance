@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { myGrades } from "../api/grades";
 import PageHeader from "../components/PageHeader";
-import ServiceDown from "../components/ServiceDown";
+import { useToast } from "../components/ToastContext";
 
 // Weighted by units: sum(grade * units) / sum(units)
 function gpa(rows) {
@@ -11,6 +11,8 @@ function gpa(rows) {
 }
 
 export default function MyGradesPage() {
+  const { notify } = useToast();
+
   const [grades, setGrades] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -21,41 +23,44 @@ export default function MyGradesPage() {
     try {
       setGrades(await myGrades());
     } catch (err) {
+      let nextError;
       if (err.serviceDown || err.status === 503) {
-        setError({
+        nextError = {
           message: "Grades are temporarily unavailable. The Grades service may be down. Please try again later.",
           type: "service",
-        });
+        };
       } else if (err.status === 401) {
-        setError({
+        nextError = {
           message: "Your session has expired. Please log in again.",
           type: "auth",
-        });
+        };
       } else if (err.status === 403) {
-        setError({
+        nextError = {
           message: "You don't have permission to view these grades.",
           type: "permission",
-        });
+        };
       } else if (err.status >= 500) {
-        setError({
+        nextError = {
           message: "Something went wrong while retrieving your grades. Please try again later.",
           type: "server",
-        });
+        };
       } else if (!err.status) {
-        setError({
+        nextError = {
           message: "Unable to connect to the server. Please check your connection and try again.",
           type: "network",
-        });
+        };
       } else {
-        setError({
+        nextError = {
           message: "Unable to load your grades. Please try again.",
           type: "unknown",
-        });
+        };
       }
+      setError(nextError);
+      notify({ type: "error", text: nextError.message });
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [notify]);
 
   useEffect(() => {
     load();

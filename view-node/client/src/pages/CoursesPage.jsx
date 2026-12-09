@@ -5,10 +5,21 @@ import { useAuth } from "../auth/AuthContext";
 import PageHeader from "../components/PageHeader";
 import SeatsBar from "../components/SeatsBar";
 import ServiceDown from "../components/ServiceDown";
+import { useToast } from "../components/ToastContext";
 import { ScheduleCells } from "../utils/schedule";
+
+function formatCourseSchedule(course) {
+  if (!course) return "";
+  if (course.schedule) return course.schedule;
+  if (Array.isArray(course.meetings) && course.meetings.length > 0) {
+    return course.meetings.map((m) => `${m.day} ${m.start_time}-${m.end_time}`).join(", ");
+  }
+  return "";
+}
 
 export default function CoursesPage() {
   const { user } = useAuth();
+  const { notify } = useToast();
   const isStudent = user.role === "student";
 
   const [courses, setCourses] = useState([]);
@@ -20,7 +31,7 @@ export default function CoursesPage() {
   const [enrolledIds, setEnrolledIds] = useState(new Set());
   const [enrollError, setEnrollError] = useState(null);
   const [busyId, setBusyId] = useState(null);
-  const [message, setMessage] = useState(null);
+  const [confirmCourse, setConfirmCourse] = useState(null);
 
   const loadCourses = useCallback(async () => {
     setLoading(true);
@@ -29,10 +40,17 @@ export default function CoursesPage() {
       setCourses(await listCourses({ openOnly }));
     } catch (err) {
       setError(err);
+      notify({
+        type: "error",
+        text:
+          err.serviceDown || err.status === 503
+            ? "Course service is currently unavailable. Please try again later."
+            : err.message || "Unable to load courses. Please try again.",
+      });
     } finally {
       setLoading(false);
     }
-  }, [openOnly]);
+  }, [openOnly, notify]);
 
   const loadEnrollments = useCallback(async () => {
     if (!isStudent) return;
@@ -42,8 +60,15 @@ export default function CoursesPage() {
       setEnrolledIds(new Set(rows.map((r) => r.course_id)));
     } catch (err) {
       setEnrollError(err);
+      notify({
+        type: "error",
+        text:
+          err.serviceDown || err.status === 503
+            ? "Enrollment service is unavailable. You can still browse available courses."
+            : "We couldn't retrieve your enrollment records. Please try again.",
+      });
     }
-  }, [isStudent]);
+  }, [isStudent, notify]);
 
   useEffect(() => {
     loadCourses();
@@ -53,23 +78,30 @@ export default function CoursesPage() {
     loadEnrollments();
   }, [loadEnrollments]);
 
-  async function handleEnroll(course) {
-    const confirmed = window.confirm(
-      `Confirm enrollment in ${course.code} ${course.section} (${course.title} — ${course.units} units, ${course.schedule})?`
-    );
-    if (!confirmed) return;
+  useEffect(() => {
+    if (!confirmCourse) return;
+    const onKeyDown = (e) => {
+      if (e.key === "Escape" && busyId === null) setConfirmCourse(null);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [confirmCourse, busyId]);
+
+  async function handleConfirmEnroll() {
+    if (!confirmCourse) return;
+    const course = confirmCourse;
 
     setBusyId(course.id);
-    setMessage(null);
     try {
       await enroll(course.id);
-      setMessage({ type: "success", text: `You're enrolled in ${course.code} ${course.section}.` });
+      setConfirmCourse(null);
+      notify({ type: "success", text: `You're enrolled in ${course.code} ${course.section}.` });
       await Promise.all([loadCourses(), loadEnrollments()]);
     } catch (err) {
       let errorMessage;
 
-      if (err.serviceDown) {
-        errorMessage = "Enrollment service is currently unavailable. Please try again later.";
+      if (err.serviceDown || err.status === 503) {
+        errorMessage = err.message || "Enrollment service is currently unavailable. Please try again later.";
       } else if (err.status === 400) {
         errorMessage = err.message || "Invalid enrollment request.";
       } else if (err.status === 409) {
@@ -80,7 +112,8 @@ export default function CoursesPage() {
         errorMessage = "We couldn't complete your enrollment. Please try again.";
       }
 
-      setMessage({
+      setConfirmCourse(null);
+      notify({
         type: "error",
         text: errorMessage,
       });
@@ -91,6 +124,7 @@ export default function CoursesPage() {
 
   const term = courses[0]?.term;
   const enrolledUnits = courses.filter((c) => enrolledIds.has(c.id)).reduce((sum, c) => sum + c.units, 0);
+  const confirmSchedule = formatCourseSchedule(confirmCourse);
 
   return (
     <>
@@ -104,12 +138,6 @@ export default function CoursesPage() {
           </label>
         }
       />
-
-      {message && (
-        <div className={`notice notice-${message.type}`} role="status">
-          {message.text}
-        </div>
-      )}
 
       {isStudent && enrollError && (
         <div className="notice notice-error" role="alert">
@@ -176,7 +204,7 @@ export default function CoursesPage() {
                       ) : full ? (
                         <span className="tag tag-full">Full</span>
                       ) : isStudent && !enrollError ? (
-                        <button className="btn btn-small" onClick={() => handleEnroll(c)} disabled={busyId !== null}>
+                        <button className="btn btn-small" onClick={() => setConfirmCourse(c)} disabled={busyId !== null}>
                           {busyId === c.id ? "Enrolling…" : "Enroll"}
                         </button>
                       ) : (
@@ -203,6 +231,57 @@ export default function CoursesPage() {
               </span>
             </div>
           )}
+        </div>
+      )}
+
+      {confirmCourse && (
+        <div
+          className="modal-backdrop"
+          onClick={() => {
+            if (busyId === null) setConfirmCourse(null);
+          }}
+        >
+          <div
+            className="modal-card"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="confirm-enroll-title"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h3 id="confirm-enroll-title">Confirm enrollment</h3>
+            <p>Are you sure you want to enroll in this section?</p>
+            <div className="modal-meta">
+              <div className="mono">
+                <strong>
+                  {confirmCourse.code} {confirmCourse.section}
+                </strong>
+              </div>
+              <div>{confirmCourse.title}</div>
+              <div className="muted">
+                {confirmCourse.units} {confirmCourse.units === 1 ? "unit" : "units"}
+                {confirmSchedule ? ` · ${confirmSchedule}` : ""}
+                {confirmCourse.faculty_name ? ` · ${confirmCourse.faculty_name}` : ""}
+              </div>
+            </div>
+            <div className="modal-actions">
+              <button
+                type="button"
+                className="btn"
+                onClick={() => setConfirmCourse(null)}
+                disabled={busyId !== null}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={handleConfirmEnroll}
+                disabled={busyId !== null}
+              >
+                {busyId === confirmCourse.id ? "Enrolling…" : "Confirm enrollment"}
+              </button>
+            </div>
+          </div>
         </div>
       )}
     </>

@@ -6,7 +6,7 @@ import { useCallback, useEffect, useState } from "react";
 import { mySchedule } from "../api/schedule";
 import { useAuth } from "../auth/AuthContext";
 import PageHeader from "../components/PageHeader";
-import ServiceDown from "../components/ServiceDown";
+import { useToast } from "../components/ToastContext";
 import { ScheduleCells, roomLabel } from "../utils/schedule";
 
 const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
@@ -35,6 +35,7 @@ function groupByClass(meetings) {
 
 export default function SchedulePage() {
   const { user } = useAuth();
+  const { notify } = useToast();
   const isStudent = user.role === "student";
 
   const [data, setData] = useState({ term: "", meetings: [] });
@@ -47,46 +48,49 @@ export default function SchedulePage() {
     try {
       setData(await mySchedule());
     } catch (err) {
+      let nextError;
       if (err.serviceDown || err.status === 503) {
-        setError({
+        nextError = {
           type: "service",
           message: "Your schedule is temporarily unavailable. The Schedule service may be down. Please try again later.",
-        });
+        };
       } else if (err.status === 401) {
-        setError({
+        nextError = {
           type: "auth",
           message: "Your session has expired. Please log in again.",
-        });
+        };
       } else if (err.status === 403) {
-        setError({
+        nextError = {
           type: "permission",
           message: "You don't have permission to view this schedule.",
-        });
+        };
       } else if (err.status === 404) {
-        setError({
+        nextError = {
           type: "notFound",
           message: "The schedule endpoint could not be found. Please contact the administrator.",
-        });
+        };
       } else if (err.status >= 500) {
-        setError({
+        nextError = {
           type: "server",
           message: "Something went wrong while retrieving your schedule. Please try again later.",
-        });
+        };
       } else if (!err.status) {
-        setError({
+        nextError = {
           type: "network",
           message: "Unable to connect to the server. Please check your internet connection and try again.",
-        });
+        };
       } else {
-        setError({
+        nextError = {
           type: "unknown",
           message: "Unable to load your schedule. Please try again.",
-        });
+        };
       }
+      setError(nextError);
+      notify({ type: "error", text: nextError.message });
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [notify]);
 
   useEffect(() => {
     load();
