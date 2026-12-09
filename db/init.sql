@@ -78,6 +78,13 @@ CREATE TABLE grades (
   UNIQUE (student_id, course_id)                  -- one grade per student per course offering
 );
 
+-- Logged-out tokens. The Auth node adds a token's ID (jti) here on logout,
+-- so that token can't be used again even if it hasn't expired yet.
+CREATE TABLE revoked_tokens (
+  jti        VARCHAR(64) PRIMARY KEY,
+  expires_at TIMESTAMP   NOT NULL
+);
+
 -- ---------- Sample data ----------
 -- Passwords are placeholders; the Auth node step will replace them with real bcrypt hashes.
 INSERT INTO users (id_number, first_name, middle_name, last_name, suffix, email, password_hash, role) VALUES

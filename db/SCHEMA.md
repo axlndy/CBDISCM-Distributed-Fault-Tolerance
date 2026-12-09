@@ -80,6 +80,12 @@ grades
   UNIQUE (student_id, course_id)   (one grade per course offering)
 
 ------------------------------------------------------------
+revoked_tokens          (logged-out tokens)
+------------------------------------------------------------
+  jti             VARCHAR(64)   PK   (token ID from the JWT)
+  expires_at      TIMESTAMP     NOT NULL   (when the token would have expired)
+
+------------------------------------------------------------
 RELATIONSHIPS
 ------------------------------------------------------------
   terms           1 ---- * courses           (term_id)
@@ -94,7 +100,7 @@ RELATIONSHIPS
 ------------------------------------------------------------
 WHICH NODE USES WHICH TABLE
 ------------------------------------------------------------
-  Auth node        -> users
+  Auth node        -> users, revoked_tokens
   Course node      -> courses, course_schedules, terms, users (faculty name)
   Enrollment node  -> enrollments, courses (enrolled_count), terms
   Grades node      -> grades, courses, enrollments (class list), terms, users
