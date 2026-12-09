@@ -11,9 +11,13 @@ const router = express.Router();
 router.use(requireAuth);
 
 // GET /api/courses?open=true
+// Students see every section. Faculty only see their own (taken from the login token).
 router.get("/", async (req, res) => {
   try {
-    const response = await callService(courseClient, "ListCourses", { open_only: req.query.open === "true" });
+    const response = await callService(courseClient, "ListCourses", {
+      open_only: req.query.open === "true",
+      faculty_id: req.user.role === "faculty" ? req.user.id_number : "",
+    });
     res.json(response.courses);
   } catch (err) {
     console.error("[view-node] ListCourses failed:", err.code, err.details);

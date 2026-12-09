@@ -96,6 +96,8 @@ export const mock = {
     await wait();
     return courses
       .filter((c) => !openOnly || (c.is_open && c.enrolled_count < c.capacity))
+      // Faculty only see their own sections (same as the real gateway)
+      .filter((c) => currentUser?.role !== "faculty" || c.faculty_id === currentUser.id_number)
       .map((c) => ({ ...c, meetings: courseMeetings[c.id] || [] }))
       // Same order as the Course node: earliest class start first, then course code
       .sort((a, b) => {

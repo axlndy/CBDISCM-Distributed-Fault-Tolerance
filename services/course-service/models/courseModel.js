@@ -60,9 +60,16 @@ const ORDER = `
            c.code, c.section
 `;
 
-async function findAll({ openOnly }) {
+// facultyId: when set, only that faculty's own sections (used for the faculty view)
+async function findAll({ openOnly, facultyId = null }) {
   const open = openOnly ? "AND c.is_open = TRUE AND c.enrolled_count < c.capacity" : "";
-  const { rows } = await pool.query(`${BASE_QUERY} WHERE t.is_current ${open} ${ORDER}`);
+  const params = [];
+  let mine = "";
+  if (facultyId) {
+    params.push(facultyId);
+    mine = "AND c.faculty_id = $1";
+  }
+  const { rows } = await pool.query(`${BASE_QUERY} WHERE t.is_current ${open} ${mine} ${ORDER}`, params);
   return rows;
 }
 

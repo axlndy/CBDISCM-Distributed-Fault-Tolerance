@@ -5,7 +5,10 @@ const Course = require("../models/courseModel");
 
 async function ListCourses(call, callback) {
   try {
-    const courses = await Course.findAll({ openOnly: call.request.open_only });
+    const courses = await Course.findAll({
+      openOnly: call.request.open_only,
+      facultyId: call.request.faculty_id || null, // faculty only see their own sections
+    });
     callback(null, { courses });
   } catch (err) {
     console.error("[course-service] ListCourses failed:", err.message);

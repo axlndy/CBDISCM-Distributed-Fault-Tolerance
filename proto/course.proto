@@ -11,6 +11,7 @@ service CourseService {
 // Lists sections offered in the CURRENT term only
 message ListCoursesRequest {
   bool open_only = 1;   // true = only courses students can still enroll in
+  string faculty_id = 2; // set by the gateway for faculty: only that faculty's own sections (empty = all)
 }
 
 message GetCourseRequest {

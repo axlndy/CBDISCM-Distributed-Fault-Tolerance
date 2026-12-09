@@ -137,7 +137,7 @@ export default function CoursesPage() {
   return (
     <>
       <PageHeader
-        title="Courses"
+        title={isStudent ? "Courses" : "My courses"}
         description={term}
         action={
           <label className="check">
@@ -181,7 +181,7 @@ export default function CoursesPage() {
                 <th>Modality</th>
                 <th>Schedule</th>
                 <th>Room</th>
-                <th>Faculty</th>
+                {isStudent && <th>Faculty</th>}
                 <th>Seats taken</th>
                 <th>{isStudent ? "" : "Status"}</th>
               </tr>
@@ -200,7 +200,7 @@ export default function CoursesPage() {
                     <td className="num">{c.units}</td>
                     <td>{c.modality}</td>
                     <ScheduleCells meetings={c.meetings} modality={c.modality} />
-                    <td>{c.faculty_name}</td>
+                    {isStudent && <td>{c.faculty_name}</td>}
                     <td>
                       <SeatsBar taken={c.enrolled_count} capacity={c.capacity} />
                     </td>
@@ -239,7 +239,7 @@ export default function CoursesPage() {
               })}
               {courses.length === 0 && (
                 <tr>
-                  <td colSpan="9" className="muted">
+                  <td colSpan={isStudent ? 9 : 8} className="muted">
                     No sections match.
                   </td>
                 </tr>
