@@ -6,15 +6,6 @@ import { compareByLastName, formatName } from "../utils/names";
 
 const GRADE_OPTIONS = ["4.0", "3.5", "3.0", "2.5", "2.0", "1.5", "1.0", "0.0"];
 
-// Turns what the faculty typed ("4", "3.50", " 2.5 ") into "4.0" / "3.5" / "2.5".
-// Returns null if it isn't a valid grade.
-function normalizeGrade(text) {
-  const trimmed = String(text).trim();
-  if (trimmed === "" || isNaN(Number(trimmed))) return null;
-  const fixed = Number(trimmed).toFixed(1);
-  return GRADE_OPTIONS.includes(fixed) ? fixed : null;
-}
-
 function getFriendlyError(err, action) {
   if (err.serviceDown || err.status === 503) {
     return {
@@ -140,18 +131,17 @@ export default function UploadGradesPage() {
 
   const savedGrade = (s) => (s?.grade === null || s?.grade === undefined ? "" : Number(s.grade).toFixed(1));
 
-  // Typed values that aren't a valid grade (e.g. "5" or "abc")
-  const invalid = Object.entries(edits).filter(([, text]) => text.trim() !== "" && normalizeGrade(text) === null);
-
-  // Valid grades that are different from what's saved
-  const changed = Object.entries(edits)
-    .map(([id, text]) => [id, normalizeGrade(text)])
-    .filter(([id, grade]) => grade !== null && grade !== savedGrade(students.find((st) => String(st.student_id) === id)));
+  // Valid grades that differ from what is currently saved
+  const changed = Object.entries(edits).filter(
+    ([id, grade]) =>
+      grade !== "" &&
+      GRADE_OPTIONS.includes(grade) &&
+      grade !== savedGrade(students.find((st) => String(st.student_id) === id))
+  );
 
   async function handleSave() {
     setSaving(true);
     try {
-      // student_id is the 8-digit ID number (a string), so it's sent as-is
       const entries = changed.map(([student_id, grade]) => ({ student_id, grade: Number(grade) }));
       const { saved } = await uploadGrades(Number(courseId), entries);
       notify({ type: "success", text: `Saved ${saved} ${saved === 1 ? "grade" : "grades"}.` });
@@ -172,10 +162,7 @@ export default function UploadGradesPage() {
 
   return (
     <>
-      <PageHeader
-        title="Upload grades"
-        description={courses[0]?.term}
-      />
+      <PageHeader title="Upload grades" description={courses[0]?.term} />
 
       {coursesError && (
         <div className="notice notice-error" role="alert">
@@ -230,29 +217,37 @@ export default function UploadGradesPage() {
                   {students.map((s) => {
                     const saved = savedGrade(s);
                     const value = edits[s.student_id] ?? saved;
-                    const isInvalid = value.trim() !== "" && normalizeGrade(value) === null;
-                    const isChanged = !isInvalid && normalizeGrade(value) !== null && normalizeGrade(value) !== saved;
+                    const isChanged = value !== "" && value !== saved;
                     return (
                       <tr key={s.student_id}>
                         <td className="mono">{s.student_id}</td>
                         <td>{formatName(s, "list")}</td>
                         <td className="mono muted">{saved || "None"}</td>
                         <td>
-                          {/* Type a grade or pick one from the list */}
-                          <input
-                            className={`grade-select ${isInvalid ? "invalid" : isChanged ? "changed" : ""}`}
-                            list="grade-options"
-                            inputMode="decimal"
-                            placeholder="-"
+                          <select
+                            className={`grade-select ${isChanged ? "changed" : ""}`}
                             value={value}
-                            onChange={(e) => setEdits((prev) => ({ ...prev, [s.student_id]: e.target.value }))}
-                            onBlur={() => {
-                              const normalized = normalizeGrade(value);
-                              if (normalized) setEdits((prev) => ({ ...prev, [s.student_id]: normalized }));
+                            onChange={(e) => {
+                              const next = e.target.value;
+                              setEdits((prev) => {
+                                const updated = { ...prev };
+                                if (next === saved) {
+                                  delete updated[s.student_id];
+                                } else {
+                                  updated[s.student_id] = next;
+                                }
+                                return updated;
+                              });
                             }}
                             aria-label={`Grade for ${formatName(s)}`}
-                            aria-invalid={isInvalid}
-                          />
+                          >
+                            {saved === "" && <option value="">-</option>}
+                            {GRADE_OPTIONS.map((g) => (
+                              <option key={g} value={g}>
+                                {g}
+                              </option>
+                            ))}
+                          </select>
                         </td>
                       </tr>
                     );
@@ -266,26 +261,17 @@ export default function UploadGradesPage() {
                   )}
                 </tbody>
               </table>
-              <datalist id="grade-options">
-                {GRADE_OPTIONS.map((g) => (
-                  <option key={g} value={g} />
-                ))}
-              </datalist>
             </div>
 
             <div className="save-bar">
-              <button className="btn btn-primary" onClick={handleSave} disabled={saving || changed.length === 0 || invalid.length > 0}>
+              <button className="btn btn-primary" onClick={handleSave} disabled={saving || changed.length === 0}>
                 {saving ? "Saving…" : "Save grades"}
               </button>
-              {invalid.length > 0 ? (
-                <span className="error-text">Grades must be one of: {GRADE_OPTIONS.join(", ")}.</span>
-              ) : (
-                <span className="muted">
-                  {changed.length === 0
-                    ? "No changes yet."
-                    : `${changed.length} ${changed.length === 1 ? "grade" : "grades"} changed.`}
-                </span>
-              )}
+              <span className="muted">
+                {changed.length === 0
+                  ? "No changes yet."
+                  : `${changed.length} ${changed.length === 1 ? "grade" : "grades"} changed.`}
+              </span>
             </div>
           </>
         )}
