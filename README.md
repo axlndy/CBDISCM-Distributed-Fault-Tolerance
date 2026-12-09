@@ -364,7 +364,7 @@ The sample data (`db/seed.sql`) has **10 faculty, 50 students and 20 current sec
 | `20050117` | Maria Santos | faculty | Teaches CBDISCM and STSWENG (closed) |
 | `20080342` | Jose Reyes | faculty | Teaches CSOPESY (online) and CSADPRG (full) |
 
-**Demo sections:** `CSADPRG S13` is **full** (12/12) and `STSWENG S11` is **closed**. `CBDISCM` and `CCPROG3` are **Hybrid** (Thursday online).
+**Demo sections:** `CSADPRG S13` is **full** (12/12); `CCPROG3 S11` (10/11) and `CSARCH2 S12` (13/14) are **almost full**, with one seat left each (Juan, `12412345`, can take either); `STSWENG S11` is **closed**. `CBDISCM` and `CCPROG3` are **Hybrid** (Thursday online).
 
 **To change the sample data:** edit `db/tools/generate_seed.py`, run `python db/tools/generate_seed.py`, then `docker compose down -v` and `docker compose up -d --build`.
 

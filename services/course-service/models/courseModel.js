@@ -52,10 +52,17 @@ const BASE_QUERY = `
   LEFT JOIN users u ON u.id_number = c.faculty_id
 `;
 
-// Only sections offered in the current term
+// Only sections offered in the current term.
+// Sorted by time first (the section's earliest class start, e.g. 07:30 before 09:15),
+// then by course code, then section.
+const ORDER = `
+  ORDER BY (SELECT min(s.start_time) FROM course_schedules s WHERE s.course_id = c.id) NULLS LAST,
+           c.code, c.section
+`;
+
 async function findAll({ openOnly }) {
   const open = openOnly ? "AND c.is_open = TRUE AND c.enrolled_count < c.capacity" : "";
-  const { rows } = await pool.query(`${BASE_QUERY} WHERE t.is_current ${open} ORDER BY c.code, c.section`);
+  const { rows } = await pool.query(`${BASE_QUERY} WHERE t.is_current ${open} ${ORDER}`);
   return rows;
 }
 

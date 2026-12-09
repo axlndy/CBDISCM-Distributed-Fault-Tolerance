@@ -17,7 +17,8 @@ What it makes:
     T1 AY 26-27 LCSG consolidated course offerings) + 10 CCS
   - Past sections with grades, so My grades has history
   - Enrollments with no time conflicts; enrolled_count = real number of enrollments
-  - One FULL section (CSADPRG) and one CLOSED section (STSWENG) for the demo
+  - For the demo: one FULL section (CSADPRG), two ALMOST FULL sections with one
+    seat left (CCPROG3, CSARCH2), and one CLOSED section (STSWENG)
 Faculty and student names are made up.
 """
 import random
@@ -122,6 +123,7 @@ CURRENT_SECTIONS = [
 ]
 FULL_SECTION = "CSADPRG"    # filled exactly to capacity
 CLOSED_SECTION = "STSWENG"  # is_open = FALSE (already has some students)
+ALMOST_FULL_SECTIONS = ["CCPROG3", "CSARCH2"]  # capacity = enrolled + 1: one seat left each
 
 # ---------------------------------------------------------------- past sections (for grades)
 # (term_id, code, title, section, units, modality, faculty, meetings)
@@ -242,6 +244,11 @@ for sid, *_ in graded:
         s["students"].append(sid)
         grade = random.choices([g for g, _ in GRADE_WEIGHTS], weights=[w for _, w in GRADE_WEIGHTS])[0]
         grades.append((sid, s["id"], grade, s["faculty"]))
+
+# Almost full: shrink the capacity to the current number of students + 1.
+# Juan (12412345) has no time clash with either, so he can take a last seat in the demo.
+for code in ALMOST_FULL_SECTIONS:
+    by_code[code]["capacity"] = len(by_code[code]["students"]) + 1
 
 # --- write sections
 lines.append("INSERT INTO courses (id, term_id, code, title, section, units, modality, capacity, enrolled_count, is_open, faculty_id) VALUES")

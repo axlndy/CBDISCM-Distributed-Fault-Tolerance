@@ -96,7 +96,12 @@ export const mock = {
     await wait();
     return courses
       .filter((c) => !openOnly || (c.is_open && c.enrolled_count < c.capacity))
-      .map((c) => ({ ...c, meetings: courseMeetings[c.id] || [] }));
+      .map((c) => ({ ...c, meetings: courseMeetings[c.id] || [] }))
+      // Same order as the Course node: earliest class start first, then course code
+      .sort((a, b) => {
+        const start = (c) => (c.meetings.length ? c.meetings.map((m) => m.start_time).sort()[0] : "99:99");
+        return start(a).localeCompare(start(b)) || a.code.localeCompare(b.code) || a.section.localeCompare(b.section);
+      });
   },
 
   async myEnrollments() {
