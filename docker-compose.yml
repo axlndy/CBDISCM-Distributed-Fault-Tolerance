@@ -21,6 +21,8 @@ services:
     restart: unless-stopped
 
   # ---------- DATABASE NODE ----------
+  # The main database. Every service reads from and writes to this one.
+  # The replica (added in Part 2) keeps a live copy of it.
   postgres:
     image: postgres:17-alpine
     container_name: enrollment-db
@@ -28,16 +30,51 @@ services:
       POSTGRES_USER: enrollment
       POSTGRES_PASSWORD: enrollment
       POSTGRES_DB: enrollment
+      # Password for the "replicator" user that the replica logs in as.
+      # Used by db/primary/00-replication.sh.
+      REPLICATION_PASSWORD: replicator
     ports:
       - "5432:5432" # so you can also connect with pgAdmin / DBeaver
     volumes:
+      # Where the database files are kept (survives restarts; deleted by "down -v").
       - pgdata:/var/lib/postgresql/data
+      # Setup scripts. They run once, in alphabetical order, on a brand-new database:
+      #   00-replication.sh -> creates the replicator user (for the replica)
+      #   01-init.sql       -> creates the tables and sample data
+      - ./db/primary/00-replication.sh:/docker-entrypoint-initdb.d/00-replication.sh:ro
       - ./db/init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
     healthcheck:
+      # Docker asks PostgreSQL "are you ready?" every 3 seconds.
+      # Other containers wait for this before they start (depends_on: service_healthy).
       test: ["CMD-SHELL", "pg_isready -U enrollment -d enrollment"]
       interval: 3s
       timeout: 3s
       retries: 10
+
+  # ---------- DATABASE NODE (REPLICA) ----------
+  # A live, read-only copy of the primary. If the primary goes down,
+  # the services can still read data from here.
+  postgres-replica:
+    image: postgres:17-alpine
+    container_name: enrollment-db-replica
+    user: postgres                      # run as the database user, not root
+    entrypoint: ["sh", "/replica-entrypoint.sh"]   # our script instead of the normal startup
+    environment:
+      REPLICATION_PASSWORD: replicator  # must match the primary's
+    ports:
+      - "5433:5432"                     # 5433 on your laptop, since 5432 is the primary
+    volumes:
+      - pgdata_replica:/var/lib/postgresql/data      # the replica's own copy of the data
+      - ./db/replica/replica-entrypoint.sh:/replica-entrypoint.sh:ro
+    depends_on:
+      postgres:
+        condition: service_healthy      # start after the primary is up
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U enrollment -d enrollment"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
 
   # ---------- COURSE NODE ----------
   course-service:
@@ -48,6 +85,10 @@ services:
     environment:
       PORT: 50052
       DATABASE_URL: postgres://enrollment:enrollment@postgres:5432/enrollment
+      # Read-only copy, used when the primary is down (see db.js)
+      DATABASE_REPLICA_URL: postgres://enrollment:enrollment@postgres-replica:5432/enrollment
+      # Name shown in the logs
+      SERVICE_NAME: course-service
     ports:
       - "50052:50052"
     depends_on:
@@ -111,3 +152,4 @@ services:
   
 volumes:
   pgdata:
+  pgdata_replica:
