@@ -10,22 +10,22 @@ An online enrollment system split across multiple nodes. Each feature runs on it
 Browser (React)
    │  fetch / JSON
    ▼
-VIEW NODE  (React + Express gateway)          :4000
+VIEW NODE  (React + Express gateway)          :4000   ✅ done
    │  gRPC
-   ├──► AUTH NODE        (login / JWT)         :50051   (coming next)
+   ├──► AUTH NODE        (login / JWT)         :50051   ✅ done
    ├──► COURSE NODE      (view courses)        :50052   ✅ done
-   ├──► ENROLLMENT NODE  (enroll)              :50053   (coming next)
+   ├──► ENROLLMENT NODE  (enroll)              :50053   ✅ done
    └──► GRADES NODE      (view / upload)       :50054   (coming next)
                  │  SQL (connection pool)
                  ▼
-           DATABASE NODE (PostgreSQL)          :5432
+           DATABASE NODE (PostgreSQL)          :5432   ✅ done
 ```
 
 ### Where the MVC is
 
 | Part | Folder |
 |---|---|
-| **View** | `view-node/` only: React pages (`client/`) plus a small Express server (`server/`) that forwards requests over gRPC. No business logic. |
+| **View** | `view-node/` only: React pages (`client/`) plus a small Express server (`server/`) that forwards requests over gRPC and verifies JWTs. No business logic. |
 | **Controller** | `services/*/controllers/`, on the separate service nodes (the actual logic) |
 | **Model** | `services/*/models/`, on the separate service nodes (SQL queries to PostgreSQL) |
 
@@ -40,12 +40,12 @@ proto/                    gRPC contracts shared by all nodes (.proto files)
 db/init.sql               tables + sample data (runs automatically in Docker)
 view-node/
   client/                 React app (View)
-  server/                 Express: serves React, forwards /api requests over gRPC (no logic)
+  server/                 Express: serves React, JWT middleware, forwards /api requests over gRPC
   Dockerfile
 services/
-  auth-service/           Auth node (to do)
+  auth-service/           Auth node: gRPC server + bcrypt/JWT + token revocation + pg.Pool
   course-service/         Course node: gRPC server + controllers + models + pg.Pool
-  enrollment-service/     Enrollment node (to do)
+  enrollment-service/     Enrollment node: gRPC server + atomic seat-locking + pg.Pool
   grades-service/         Grades node (to do)
 docker-compose.yml        starts every node with one command
 ```
@@ -69,7 +69,7 @@ docker compose version
 ### 2. Get the code
 
 ```bash
-git clone https://github.com/axlndy/CBDISCM-Distributed-Fault-Tolerance.git
+git clone [https://github.com/axlndy/CBDISCM-Distributed-Fault-Tolerance.git](https://github.com/axlndy/CBDISCM-Distributed-Fault-Tolerance.git)
 cd CBDISCM-Distributed-Fault-Tolerance
 ```
 
@@ -85,7 +85,7 @@ The first run takes a few minutes (it downloads and builds everything). When it'
 
 ### 4. Open the app
 
-Go to **http://localhost:4000**. You should see the course list.
+Go to **http://localhost:4000** and log in with a sample account (e.g., student `12012345` or faculty `10000001`, password `password`).
 
 ### 5. When you're done
 
@@ -101,8 +101,8 @@ docker compose down
 | Start after changing code or pulling updates | `docker compose up -d --build` |
 | See which nodes are running | `docker compose ps` |
 | See one node's logs | `docker compose logs -f course-service` (Ctrl+C stops viewing only) |
-| Stop one node (fault test) | `docker compose stop course-service` |
-| Start it again | `docker compose start course-service` |
+| Stop one node (fault test) | `docker compose stop enrollment-service` |
+| Start it again | `docker compose start enrollment-service` |
 | Stop everything | `docker compose down` |
 | Reset the database (re-runs `db/init.sql`) | `docker compose down -v` then `docker compose up -d --build` |
 
@@ -119,7 +119,7 @@ If someone changed `db/init.sql`, also reset the database (`docker compose down 
 
 - **`no configuration file provided: not found`**: you're in the wrong folder. `cd` into the project folder first.
 - **`error during connect` / `cannot connect to the Docker daemon`**: Docker Desktop isn't running. Open it and wait for "Engine running".
-- **`port is already allocated`**: something else is using port 4000, 5432 or 50052 (often a local PostgreSQL install on 5432). Stop that program, or change the left-side port in `docker-compose.yml` (e.g. `"5433:5432"`).
+- **`port is already allocated`**: something else is using port 4000, 5432, or 50051–50054 (often a local PostgreSQL install on 5432). Stop that program, or change the left-side port in `docker-compose.yml` (e.g. `"5433:5432"`).
 - **Page loads but says "unavailable"**: check `docker compose ps`. If a node isn't running, start it and check its logs.
 - **Pressing Ctrl+C stopped everything**: that only happens without `-d`. Use `docker compose up -d`.
 
@@ -139,24 +139,38 @@ Stop everything with `docker compose down`. To wipe the database and re-run `ini
 
 ### Option B: Without Docker (one terminal per node)
 
-Requirements: Node.js 20+, and a PostgreSQL database (local install or Supabase).
+Requirements: Node.js 20+, and a PostgreSQL database (local install or Supabase). Ensure `JWT_SECRET` matches across `auth-service` and `view-node/server`.
 
 1. Create the tables: run `db/init.sql` on your database (pgAdmin, DBeaver, or the Supabase SQL editor).
-2. **Course node**
+2. **Auth node**
+   ```bash
+   cd services/auth-service
+   copy .env.example .env      # Windows (use cp on Mac/Linux), then edit DATABASE_URL / JWT_SECRET
+   npm install
+   npm start
+   ```
+3. **Course node**
    ```bash
    cd services/course-service
-   copy .env.example .env      # Windows (use cp on Mac/Linux), then edit DATABASE_URL
+   copy .env.example .env      # then edit DATABASE_URL
    npm install
    npm start
    ```
-3. **View node, gateway**
+4. **Enrollment node**
+   ```bash
+   cd services/enrollment-service
+   copy .env.example .env      # then edit DATABASE_URL
+   npm install
+   npm start
+   ```
+5. **View node, gateway**
    ```bash
    cd view-node/server
-   copy .env.example .env
+   copy .env.example .env      # ensure JWT_SECRET matches auth-service
    npm install
    npm start
    ```
-4. **View node, React (development mode with hot reload)**
+6. **View node, React (development mode with hot reload)**
    ```bash
    cd view-node/client
    npm install
@@ -168,7 +182,7 @@ Requirements: Node.js 20+, and a PostgreSQL database (local install or Supabase)
 
 ### Preview the whole UI without the backend (mock mode)
 
-The pages for login, enrolling and grades can be viewed before the Auth, Enrollment and Grades nodes exist. Mock mode uses fake data inside the browser.
+Pages for unfinished nodes (such as Grades) can still be previewed before their backend service is built. Mock mode uses fake data inside the browser.
 
 ```bash
 cd view-node/client
@@ -178,7 +192,7 @@ npm run dev:mock
 
 Open **http://localhost:5173** and log in with `12012345` (student) or `10000001` (faculty), password `password`. Mock data resets on refresh.
 
-Normal mode (`npm run dev`, or Docker) calls the real nodes, so login only works once the Auth node is built.
+Normal mode (`npm run dev`, or Docker) calls the real gRPC nodes.
 
 ### API the pages expect
 
@@ -188,39 +202,37 @@ Each file in `view-node/client/src/api/` lists the exact endpoints and data its 
 
 Simple style: green top bar (La Salle green `#00703C`), light gray page, white tables. Everything is in `view-node/client/src/styles.css`. Reuse the existing classes and components (`PageHeader`, `ServiceDown`, `SeatsBar`) instead of adding new styles, so every page looks the same.
 
-## Fault tolerance test
+## Fault tolerance tests
 
-With everything running in Docker:
+With everything running in Docker, stop any single service node to verify isolated failure, then start it again (no restart of `view-node` is needed):
 
-```bash
-docker compose stop course-service    # "kill" the Course node
-```
-
-Refresh the Courses page: it shows **"Course service is currently unavailable"** while the rest of the app keeps working.
-
-```bash
-docker compose start course-service   # bring it back
-```
-
-Click **Try again** and the courses come back. No restart of the View node is needed.
+- **Auth node down:** `docker compose stop auth-service` → new logins and logouts return **503** ("Login is unavailable right now"), while **already logged-in users stay logged in** and can keep browsing courses and enrolling via stateless JWT verification in the gateway. Restore with `docker compose start auth-service`.
+- **Course node down:** `docker compose stop course-service` → Courses page shows **"Course service is currently unavailable"** while auth and other features stay up. Restore with `docker compose start course-service`.
+- **Enrollment node down:** `docker compose stop enrollment-service` → Courses table still loads from `course-service`, while only the enrollment banner displays **"Enrollment service is currently unavailable"** and enroll buttons degrade to read-only status tags. Restore with `docker compose start enrollment-service`.
 
 How it works:
-- Every gRPC call from the gateway has a **2-second deadline** (`view-node/server/grpc-clients/callService.js`).
-- If a node is down, gRPC returns `UNAVAILABLE` / `DEADLINE_EXCEEDED`. The gateway turns that into an HTTP **503** for that feature only.
-- The React page shows a "feature unavailable" box instead of crashing.
-- The View node has no hard dependency on any service, so it starts and runs even if every other node is off.
+- Every gRPC call from the gateway uses a **2-second deadline**.
+- If a node is down, gRPC returns `UNAVAILABLE` / `DEADLINE_EXCEEDED`. The gateway converts that into an HTTP **503** for that feature only.
+- `view-node/server/middleware/requireAuth.js` verifies JWTs locally with the shared `JWT_SECRET`, keeping active sessions alive across nodes even if `auth-service` goes offline.
+- The View node has no `depends_on` for any service node, so it starts and runs even when backend nodes are off.
 
 ## Running on separate laptops / VMs
 
 Each node folder can run on its own machine. On the View node, point to the other machines' IP addresses in `view-node/server/.env`:
 
 ```
+AUTH_SERVICE_URL=192.168.1.22:50051
 COURSE_SERVICE_URL=192.168.1.23:50052
+ENROLLMENT_SERVICE_URL=192.168.1.24:50053
+GRADES_SERVICE_URL=192.168.1.25:50054
+JWT_SECRET=<same-secret-as-auth-service>
 ```
 
-All machines must be on the same network, and the gRPC ports (50051–50054) must be allowed through the firewall.
+All machines must be on the same network (or connected via Tailscale), and the gRPC ports (50051–50054) must be allowed through the firewall.
 
-## Sample accounts (passwords get set when the Auth node is added)
+## Sample accounts (password: `password`)
+
+Placeholder hashes in `db/init.sql` are automatically replaced with real `bcrypt` hashes for `password` when `auth-service` starts.
 
 | ID number | Name | Role |
 |---|---|---|
@@ -237,13 +249,19 @@ Current term: **AY 2026-2027, Term 1**. Juan and Carlos are enrolled in CBDISCM 
 Tables, columns and relationships: see [`db/SCHEMA.md`](db/SCHEMA.md). The SQL is in `db/init.sql`.
 After changing `init.sql`, reset the database with `docker compose down -v`, then `docker compose up -d --build`.
 
-## Progress
+## Progress & Upcoming Work
 
-- [x] Folder structure, database tables, Docker Compose
-- [x] View available courses (Course node)
-- [x] Fault tolerance: node-down handling with deadlines and 503s
-- [x] Bonus: database connection pooling (`pg.Pool`, `max: 10`)
-- [ ] Login/logout with JWT (Auth node)
-- [ ] Enroll in open courses (Enrollment node)
-- [ ] View previous grades / faculty upload grades (Grades node)
-- [ ] Bonus: redundant database (PostgreSQL primary + replica)
+### Completed
+- [x] Folder structure, database schema (`db/init.sql`, `db/SCHEMA.md`), Docker Compose
+- [x] **Auth node (`:50051`):** Login/logout with bcrypt + JWT, token revocation table, stateless JWT fallback when Auth node is down
+- [x] **Course node (`:50052`):** View available courses with modality, schedules, and seat bars
+- [x] **Enrollment node (`:50053`):** Enroll in open current-term courses with atomic DB transaction (`FOR UPDATE` seat-locking), confirmation guardrail, and `requireAuth` gateway middleware
+- [x] Fault tolerance: 2-second gRPC deadlines, HTTP 503 graceful degradation, independent node recovery
+- [x] **Bonus #3:** Database connection pooling (`pg.Pool`, `max: 10`) across all active service nodes
+
+### Upcoming
+- [ ] **Grades node (`:50054`):** Students view previous grades across terms; faculty view class rosters and upload grades (`0.0–4.0`)
+- [ ] **Enrollment enhancement:** Drop enrolled course (`Drop` RPC + UI button)
+- [ ] **Bonus #1:** Redundant database / persistence layer (PostgreSQL primary + streaming read replica with automatic read failover)
+- [ ] **Bonus #2:** Additional feature on its own dedicated gRPC node (e.g., Schedule/Conflict-Check node or Academic GPA Analytics node)
+- [ ] Deliverables: Multi-node demo video and architecture/fault-tolerance slides

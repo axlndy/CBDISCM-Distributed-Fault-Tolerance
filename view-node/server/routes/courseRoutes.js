@@ -5,8 +5,10 @@
 const express = require("express");
 const courseClient = require("../grpc-clients/courseClient");
 const { callService, toHttpError } = require("../grpc-clients/callService");
+const { requireAuth } = require("../middleware/requireAuth");
 
 const router = express.Router();
+router.use(requireAuth);
 
 // GET /api/courses?open=true
 router.get("/", async (req, res) => {

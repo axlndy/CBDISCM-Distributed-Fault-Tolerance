@@ -53,6 +53,11 @@ export default function CoursesPage() {
   }, [loadEnrollments]);
 
   async function handleEnroll(course) {
+    const confirmed = window.confirm(
+      `Confirm enrollment in ${course.code} ${course.section} (${course.title} — ${course.units} units, ${course.schedule})?`
+    );
+    if (!confirmed) return;
+
     setBusyId(course.id);
     setMessage(null);
     try {

@@ -66,12 +66,30 @@ services:
       JWT_SECRET: dev-super-secret-change-me
       PORT: 4000
       COURSE_SERVICE_URL: course-service:50052
+      ENROLLMENT_SERVICE_URL: enrollment-service:50053
       GRPC_DEADLINE_MS: 2000
     ports:
       - "4000:4000"
     # Note: no depends_on for services on purpose. The View node must start
     # and keep running even when other nodes are down (fault tolerance).
     restart: unless-stopped
+
+    # ---------- ENROLLMENT NODE ----------
+  enrollment-service:
+    build:
+      context: .
+      dockerfile: services/enrollment-service/Dockerfile
+    container_name: enrollment-service
+    environment:
+      PORT: 50053
+      DATABASE_URL: postgres://enrollment:enrollment@postgres:5432/enrollment
+    ports:
+      - "50053:50053"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+
 
   # Coming next: auth-service (50051), enrollment-service (50053), grades-service (50054)
 
