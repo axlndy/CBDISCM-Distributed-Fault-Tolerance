@@ -189,3 +189,8 @@ td.num, th.num { text-align: right; }
 .week-class strong { font-size: 13px; }
 .week-class.online { background: var(--green-light); color: var(--green-dark); border: 1px solid var(--green); }
 .cell-line { line-height: 22px; white-space: nowrap; }
+
+/* ---------- Big number (e.g. cumulative GPA on My grades) ---------- */
+.stat { text-align: right; }
+.stat-value { font-size: 40px; font-weight: 700; line-height: 1; color: var(--green); }
+.stat-label { margin-top: 6px; font-size: 13px; color: var(--muted); }

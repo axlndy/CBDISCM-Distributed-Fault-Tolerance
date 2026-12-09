@@ -69,7 +69,7 @@ export default function SchedulePage() {
     <>
       <PageHeader
         title="My schedule"
-        description={`${term ? `${term}. ` : ""}${isStudent ? "Classes you're enrolled in." : "Classes you teach."}`}
+        description={term}
       />
 
       {loading && <p className="muted">Loading schedule…</p>}

@@ -98,7 +98,7 @@ export default function UploadGradesPage() {
     <>
       <PageHeader
         title="Upload grades"
-        description={`${courses[0]?.term ? `${courses[0].term}. ` : ""}Pick one of your sections, set each student's final grade, then save.`}
+        description={courses[0]?.term}
       />
 
       {coursesError && <ServiceDown error={coursesError} onRetry={loadCourses} />}

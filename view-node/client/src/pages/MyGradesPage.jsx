@@ -34,16 +34,19 @@ export default function MyGradesPage() {
   // Group by term, newest term first
   const terms = [...new Set(grades.map((g) => g.term))].sort().reverse();
   const overall = gpa(grades);
-  const totalUnits = grades.reduce((s, g) => s + g.units, 0);
 
   return (
     <>
       <PageHeader
         title="My grades"
-        description={
-          overall !== null
-            ? `Cumulative GPA ${overall.toFixed(2)} across ${totalUnits} units.`
-            : "Final grades from your past terms."
+        action={
+          overall !== null && (
+            // Big cumulative GPA at the top right of the page
+            <div className="stat">
+              <div className="stat-value">{overall.toFixed(2)}</div>
+              <div className="stat-label">Cumulative GPA</div>
+            </div>
+          )
         }
       />
 

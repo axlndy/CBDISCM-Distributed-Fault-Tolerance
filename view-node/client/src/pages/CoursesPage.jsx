@@ -82,12 +82,7 @@ export default function CoursesPage() {
     <>
       <PageHeader
         title="Courses"
-        description={
-          `${term ? `${term}. ` : ""}` +
-          (isStudent
-            ? "You can enroll in any open section that still has seats."
-            : "Sections offered this term and how full each one is.")
-        }
+        description={term}
         action={
           <label className="check">
             <input type="checkbox" checked={openOnly} onChange={(e) => setOpenOnly(e.target.checked)} />
