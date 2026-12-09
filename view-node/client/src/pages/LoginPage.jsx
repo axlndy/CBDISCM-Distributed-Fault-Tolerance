@@ -36,7 +36,8 @@ export default function LoginPage() {
         <span className="wordmark">Online Enrollment</span>
       </header>
 
-      <main className="page">
+      {/* Centers the login box in the space below the top bar */}
+      <main className="login-wrap">
         <div className="login-card">
           <h1>Log in</h1>
           <p>Use your ID number and password.</p>
