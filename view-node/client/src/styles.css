@@ -46,7 +46,8 @@ h3 { font-size: 15px; }
   background: var(--green);
   color: white;
 }
-.wordmark { font-weight: 700; font-size: 18px; color: white; text-decoration: none; }
+.wordmark { display: flex; align-items: center; text-decoration: none; }
+.logo { height: 36px; display: block; }  /* EnrollEase logo (white) in the top bar */
 .topbar nav { display: flex; gap: 20px; }
 .topbar nav a { color: var(--green-text); text-decoration: none; padding: 4px 0; border-bottom: 2px solid transparent; }
 .topbar nav a:hover { color: white; }
@@ -155,6 +156,7 @@ td.num, th.num { text-align: right; }
   padding: 24px;
 }
 .login-card { width: 100%; max-width: 400px; background: white; border-radius: 8px; padding: 28px; border: 1px solid var(--line); }
+.login-logo { display: block; height: 80px; margin: 0 auto 24px; }  /* EnrollEase logo (green) above "Log in" */
 .login-card h1 { margin-bottom: 6px; }
 .login-card > p { color: var(--muted); font-size: 14px; margin-bottom: 20px; }
 .login-card .btn-primary { width: 100%; margin-top: 4px; }

@@ -3,6 +3,7 @@
 import { NavLink, Outlet, useNavigate } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext";
 import { formatName } from "../utils/names";
+import logoWhite from "../assets/logo-white.png"; // white version for the green top bar
 
 export default function Layout() {
   const { user, logout } = useAuth();
@@ -16,8 +17,8 @@ export default function Layout() {
   return (
     <>
       <header className="topbar">
-        <NavLink to="/courses" className="wordmark">
-          Online Enrollment
+        <NavLink to="/courses" className="wordmark" aria-label="EnrollEase home">
+          <img src={logoWhite} alt="EnrollEase" className="logo" />
         </NavLink>
         <nav>
           <NavLink to="/courses">Courses</NavLink>
