@@ -1,62 +1,153 @@
-const grpc = require("@grpc/grpc-js");
-const enrollmentModel = require("../models/enrollmentModel");
 
-function toProtoEnrollment(row) {
+ // CONTROLLER: Handles gRPC requests for the Enrollment Service.
+// Calls the Model and returns the results to the View node.
+
+const { grpc } = require("../loadProto");
+const Enrollment = require("../models/enrollmentModel");
+
+// Converts database errors into appropriate gRPC errors.
+function mapError(err) {
+  switch (err.code) {
+    case "INVALID_STUDENT":
+    case "COURSE_NOT_FOUND":
+      return {
+        code: grpc.status.NOT_FOUND,
+        message: err.message,
+      };
+
+    case "COURSE_CLOSED":
+    case "COURSE_FULL":
+      return {
+        code: grpc.status.FAILED_PRECONDITION,
+        message: err.message,
+      };
+
+    case "ALREADY_ENROLLED":
+      return {
+        code: grpc.status.ALREADY_EXISTS,
+        message: err.message,
+      };
+
+    default: {
+      // Detect common PostgreSQL connection failures.
+      const code = String(err.code || "");
+
+      const connectionError =
+        code.startsWith("08") ||
+        [
+          "ECONNREFUSED",
+          "ECONNRESET",
+          "ETIMEDOUT",
+          "57P01",
+          "57P02",
+          "57P03",
+        ].includes(code);
+
+      if (connectionError) {
+        return {
+          code: grpc.status.UNAVAILABLE,
+          message: "Enrollment database is unavailable.",
+        };
+      }
+
+      return {
+        code: grpc.status.INTERNAL,
+        message: "An internal enrollment service error occurred.",
+      };
+    }
+  }
+}
+
+// Converts database enrollment records into protobuf-compatible messages.
+function formatEnrollment(enrollment) {
+  const enrolledAt = enrollment.enrolled_at;
+
   return {
-    id: row.id,
-    student_id: row.student_id,
-    course_id: row.course_id,
-    code: row.code,
-    title: row.title,
-    section: row.section,
-    units: row.units,
-    enrolled_at: row.enrolled_at ? new Date(row.enrolled_at).toISOString() : "",
+    student_id: enrollment.student_id.trim(),
+    course_id: enrollment.course_id,
+    enrolled_at:
+      enrolledAt instanceof Date
+        ? enrolledAt.toISOString()
+        : String(enrolledAt || ""),
   };
 }
 
-function mapErrorToGrpc(err) {
-  if (err.domainCode && grpc.status[err.domainCode] !== undefined) {
-    return { code: grpc.status[err.domainCode], message: err.message };
-  }
-  return { code: grpc.status.INTERNAL, message: "Enrollment operation failed." };
-}
-
-async function enroll(call, callback) {
+// ENROLL
+// Receives student_id and course_id.
+// Returns the newly created enrollment.
+async function Enroll(call, callback) {
   try {
-    const studentId = String(call.request.student_id || "").trim();
-    const courseId = Number(call.request.course_id);
+    const { student_id, course_id } = call.request;
 
-    if (!studentId || !Number.isInteger(courseId) || courseId <= 0) {
+    // Validate request parameters.
+    if (!/^\d{8}$/.test(student_id || "")) {
       return callback({
         code: grpc.status.INVALID_ARGUMENT,
-        message: "Valid student_id and course_id are required.",
+        message: "A valid 8-digit student ID is required.",
       });
     }
 
-    const created = await enrollmentModel.enrollStudent(studentId, courseId);
-    return callback(null, toProtoEnrollment(created));
-  } catch (err) {
-    console.error("[enrollment-service] Enroll error:", err);
-    return callback(mapErrorToGrpc(err));
-  }
-}
-
-async function listMyEnrollments(call, callback) {
-  try {
-    const studentId = String(call.request.student_id || "").trim();
-    if (!studentId) {
+    if (!Number.isInteger(course_id) || course_id <= 0) {
       return callback({
         code: grpc.status.INVALID_ARGUMENT,
-        message: "student_id is required.",
+        message: "A valid course ID is required.",
       });
     }
 
-    const rows = await enrollmentModel.listMyEnrollments(studentId);
-    return callback(null, { enrollments: rows.map(toProtoEnrollment) });
+    // Call the Model to process enrollment.
+    const enrollment = await Enrollment.enrollStudent(
+      student_id,
+      course_id
+    );
+
+    // Return successful enrollment.
+    return callback(null, formatEnrollment(enrollment));
+
   } catch (err) {
-    console.error("[enrollment-service] ListMyEnrollments error:", err);
-    return callback(mapErrorToGrpc(err));
+    console.error(
+      "[enrollment-service] Enroll failed:",
+      err.message
+    );
+
+    return callback(mapError(err));
   }
 }
 
-module.exports = { enroll, listMyEnrollments };
+// LIST MY ENROLLMENTS
+// Retrieves all current-term enrollments for a student.
+async function ListMyEnrollments(call, callback) {
+  try {
+    const { student_id } = call.request;
+
+    // Validate student ID.
+    if (!/^\d{8}$/.test(student_id || "")) {
+      return callback({
+        code: grpc.status.INVALID_ARGUMENT,
+        message: "A valid 8-digit student ID is required.",
+      });
+    }
+
+    // Call the Model to retrieve the student's enrollments.
+    const enrollments = await Enrollment.findMyEnrollments(
+      student_id
+    );
+
+    // Return the list of enrollments.
+    return callback(null, {
+      enrollments: enrollments.map(formatEnrollment),
+    });
+
+  } catch (err) {
+    console.error(
+      "[enrollment-service] ListMyEnrollments failed:",
+      err.message
+    );
+
+    return callback(mapError(err));
+  }
+}
+
+module.exports = {
+  Enroll,
+  ListMyEnrollments,
+};
