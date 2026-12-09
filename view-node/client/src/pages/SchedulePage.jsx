@@ -16,8 +16,9 @@ const DAY_LETTER = { Mon: "M", Tue: "T", Wed: "W", Thu: "H", Fri: "F", Sat: "S" 
 const roomLabel = (m) => m.room || (m.modality === "Full F2F" ? "TBA" : "Online");
 
 // Turns a list of meetings into one row per class, for the table.
-// Meetings with the same time AND room are merged into one line:
-//   Mon + Wed, 09:15-10:45, GK 304  ->  { days: "MW", time: "09:15-10:45", room: "GK 304" }
+// Each meeting becomes one line: { day: "T", time: "14:30-16:00", room: "GK 306" }
+// sameRoom = true when every meeting of the class is in the same room (or all online),
+// so the Room column can show it once instead of repeating it.
 function groupByClass(meetings) {
   const classes = [];
   for (const m of meetings) {
@@ -26,11 +27,10 @@ function groupByClass(meetings) {
       cls = { ...m, lines: [] };
       classes.push(cls);
     }
-    const time = `${m.start_time}-${m.end_time}`;
-    const room = roomLabel(m);
-    const line = cls.lines.find((l) => l.time === time && l.room === room);
-    if (line) line.days += DAY_LETTER[m.day];
-    else cls.lines.push({ days: DAY_LETTER[m.day], time, room });
+    cls.lines.push({ day: DAY_LETTER[m.day], time: `${m.start_time}-${m.end_time}`, room: roomLabel(m) });
+  }
+  for (const cls of classes) {
+    cls.sameRoom = cls.lines.every((l) => l.room === cls.lines[0].room);
   }
   return classes.sort((a, b) => a.code.localeCompare(b.code));
 }
@@ -128,8 +128,9 @@ export default function SchedulePage() {
             ))}
           </div>
 
-          {/* One row per class (same columns as the Courses page). Schedule and Room
-              have one line per group of meetings, so each time lines up with its room. */}
+          {/* One row per class (same columns as the Courses page). Schedule has one line per
+              meeting. Room shows the room once (centered) if it's the same for every meeting;
+              otherwise one line per meeting, lined up with its schedule line. */}
           <div className="section table-wrap">
             <table>
               <thead>
@@ -153,17 +154,21 @@ export default function SchedulePage() {
                     <td>{c.modality}</td>
                     <td>
                       {c.lines.map((l) => (
-                        <div key={l.days + l.time + l.room} className="cell-line">
-                          {l.days} {l.time}
+                        <div key={l.day + l.time} className="cell-line">
+                          {l.day} {l.time}
                         </div>
                       ))}
                     </td>
                     <td>
-                      {c.lines.map((l) => (
-                        <div key={l.days + l.time + l.room} className={`cell-line ${l.room === "Online" ? "muted" : ""}`}>
-                          {l.room}
-                        </div>
-                      ))}
+                      {c.sameRoom ? (
+                        <div className={`cell-line ${c.lines[0].room === "Online" ? "muted" : ""}`}>{c.lines[0].room}</div>
+                      ) : (
+                        c.lines.map((l) => (
+                          <div key={l.day + l.time} className={`cell-line ${l.room === "Online" ? "muted" : ""}`}>
+                            {l.room}
+                          </div>
+                        ))
+                      )}
                     </td>
                     {isStudent && <td>{c.faculty_name}</td>}
                   </tr>
