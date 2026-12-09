@@ -239,9 +239,30 @@ Normal mode (`npm run dev`, or Docker) calls the real gRPC nodes.
 
 Each file in `view-node/client/src/api/` lists the exact endpoints and data its page uses (`auth.js`, `courses.js`, `enrollments.js`, `grades.js`, `schedule.js`).
 
+### Pages
+
+| Page | Who | Node(s) it uses |
+|---|---|---|
+| Login | everyone | Auth |
+| Courses (+ Enroll button) | everyone (enroll: students) | Course, Enrollment |
+| My schedule | everyone | Schedule |
+| My grades | students | Grades |
+| Upload grades | faculty | Grades |
+
+Every page except Login needs a login. The navbar shows only the links for the logged-in role.
+
 ### Design rules
 
-Simple style: green top bar (La Salle green `#00703C`), light gray page, white tables. Everything is in `view-node/client/src/styles.css`. Reuse the existing classes and components (`PageHeader`, `ServiceDown`, `SeatsBar`) so every page looks consistent.
+Simple style: green top bar (La Salle green `#00703C`), light gray page, white tables. Everything is in `view-node/client/src/styles.css`. Reuse the existing classes and components so every page looks consistent:
+
+- `PageHeader`: page title, with only the current term under it (no extra description text)
+- `ServiceDown`: the red "unavailable" box shown when a node is down
+- `SeatsBar`: seats taken (green, amber at 90%, red when full)
+- `utils/schedule.jsx` → `ScheduleCells`: the **Schedule | Room** columns used by both Courses and My schedule.
+  One line per meeting (`T 14:30-16:00`, `H 14:30-16:00`). If every meeting is in the same room, the room is shown once; otherwise one room per line. Empty room = `Online`, or `TBA` for F2F classes without a room yet.
+- Day letters follow DLSU: M T W **H** (Thursday) F S
+- Left-aligned pages; the login box is the only centered element
+- Big numbers only where they matter (cumulative GPA on My grades)
 
 ## Fault tolerance tests
 
@@ -331,7 +352,10 @@ After changing `init.sql` or replication scripts, reset both database volumes wi
 - [x] **Bonus #1:** Redundant database / persistence layer (PostgreSQL primary + streaming read replica with automatic read failover)
 - [x] **Bonus #3:** Database connection pooling (`pg.Pool`, `max: 10`) across all service nodes
 
+- [x] **UI polish:** centered login, Schedule | Room columns shared by Courses and My schedule (`course.proto` now returns each course's `meetings`), big cumulative GPA on My grades, only the term under page titles
+
 ### Upcoming
-- [ ] **Enrollment enhancement:** Drop enrolled course (`Drop` RPC + UI button) and replica failover wiring in `enrollment-service`
-- [ ] **UI polish:** Replace grade `datalist` with a styled `select`, add custom confirm modal, and add a live node status bar
+- [ ] **Enrollment replica failover:** copy `services/course-service/db.js` into `enrollment-service` and add `DATABASE_REPLICA_URL` + `SERVICE_NAME` to its block in `docker-compose.yml` (so "my enrollments" still loads when the primary DB is down)
+- [ ] **Enrollment enhancement:** Drop enrolled course (`Drop` RPC + UI button)
+- [ ] **More UI polish (optional):** Replace grade `datalist` with a styled `select`, add custom confirm modal, and add a live node status bar
 - [ ] **Deliverables:** Multi-node demo video and architecture/fault-tolerance slides
