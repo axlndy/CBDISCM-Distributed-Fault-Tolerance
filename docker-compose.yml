@@ -55,6 +55,40 @@ services:
         condition: service_healthy
     restart: unless-stopped
 
+    # ---------- ENROLLMENT NODE ----------
+  # Uncomment when services/enrollment-service has a Dockerfile
+  # enrollment-service:
+  #   build:
+  #     context: .
+  #     dockerfile: services/enrollment-service/Dockerfile
+  #   container_name: enrollment-service
+  #   environment:
+  #     PORT: 50053
+  #     DATABASE_URL: postgres://enrollment:enrollment@postgres:5432/enrollment
+  #   ports:
+  #     - "50053:50053"
+  #   depends_on:
+  #     postgres:
+  #       condition: service_healthy
+  #   restart: unless-stopped
+
+  # ---------- GRADES NODE ----------
+  # Uncomment when services/grades-service has a Dockerfile
+  # grades-service:
+  #   build:
+  #     context: .
+  #     dockerfile: services/grades-service/Dockerfile
+  #   container_name: grades-service
+  #   environment:
+  #     PORT: 50054
+  #     DATABASE_URL: postgres://enrollment:enrollment@postgres:5432/enrollment
+  #   ports:
+  #     - "50054:50054"
+  #   depends_on:
+  #     postgres:
+  #       condition: service_healthy
+  #   restart: unless-stopped
+
   # ---------- VIEW NODE (React + Express gateway) ----------
   view-node:
     build:
